@@ -3,7 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import { requireRole } from '../middleware/requireRole.js';
 import { normaliseSolutionCheck, requestSolutionCheck } from './check.js';
 import { findPublishedSolutions, publicSolution, searchSolutions } from './queries.js';
-import { applicationHelp } from './help.js';
+import { applicationHelp, reviewedHelp, helpResponse } from './help.js';
+import { catalogueQuery, isApplicationQuestion } from './context.js';
 
 const noneMessage = 'No suitable verified solution was found in the checked catalogue entries. You can submit an opportunity.';
 const unavailable = {
@@ -42,14 +43,17 @@ export function solutionRoutes(pool, options = {}) {
     if (help) return res.json(help);
     const role = req.user.role;
     try {
-      const query = [...previousMessages.filter((entry) => entry.role === 'user').map((entry) => entry.text), text].join(' ');
+      const query = catalogueQuery(text, previousMessages, role);
       let { rows: candidates } = await searchSolutions(pool, { role, q: query, limit: 8 });
       // A bounded fallback set permits semantic checks and clarification when
       // the user used different vocabulary. It obeys exactly the same ACL.
       if (!candidates.length) ({ rows: candidates } = await searchSolutions(pool, { role, limit: 8 }));
-      if (!candidates.length) return res.json({ decision: 'none', question: null, matches: [], canSubmit: true, message: noneMessage });
-      const result = normaliseSolutionCheck(await check(text, { candidates, previousMessages }), candidates);
+      if (!candidates.length && !isApplicationQuestion(text)) return res.json({ decision: 'none', question: null, matches: [], canSubmit: true,
+        message: 'There are no verified catalogue entries available to your account yet. You can still ask about using AI Foundry or submit an opportunity.' });
+      const help = reviewedHelp(role);
+      const result = normaliseSolutionCheck(await check(text, { candidates, previousMessages, help }), candidates, Object.keys(help));
       if (!result) return res.status(502).json({ ...unavailable, code: 'SOLUTION_CHECK_FAILED' });
+      if (result.decision === 'help') return res.json(helpResponse(result.helpTopic, role));
       // A manager might withdraw/change a solution while the provider is busy.
       // Recheck publication, ACL and the content version before returning cards.
       const current = await findPublishedSolutions(pool, result.matches.map((entry) => entry.id), role);
@@ -62,6 +66,7 @@ export function solutionRoutes(pool, options = {}) {
         message: decision === 'clarify' ? result.question : decision === 'match'
           ? 'These verified catalogue entries may help. Check their details, or submit anyway.' : noneMessage });
     } catch (error) {
+      if (isApplicationQuestion(text)) return res.json(helpResponse('clarify_help', role));
       // Do not forward provider errors, response bodies, keys or hidden records.
       return res.status(error.status === 503 ? 503 : 502).json({ ...unavailable,
         code: error.status === 503 ? 'SOLUTION_CHECK_UNAVAILABLE' : 'SOLUTION_CHECK_FAILED' });

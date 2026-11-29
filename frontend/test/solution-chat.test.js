@@ -27,3 +27,35 @@ test('application help shows a form action only for submission instructions', ()
   assert.equal(solutionReply({ decision: 'help', helpTopic: 'tracking', message: 'Use My Opportunities.' }).showFormAction, false);
   assert.match(greetingMessage().text, /submit or track/);
 });
+
+// The same helpers are used by the React chat, so failures do not silently
+// become catalogue no-matches or poison a later context window.
+test('all submission-help variants open the real form and unrelated help does not', () => {
+  for (const helpTopic of ['submit','submit_for_me','submission_writing']) {
+    assert.equal(solutionReply({decision:'help',helpTopic,message:'Reviewed guidance'}).showFormAction,true);
+  }
+  for (const helpTopic of ['identity','catalogue','service_status']) {
+    assert.equal(solutionReply({decision:'help',helpTopic,message:'Reviewed guidance'}).showFormAction,false);
+  }
+});
+
+test('request context is bounded, omits failures and avoids duplicating a retried turn', async () => {
+  const {conversationForRequest}=await import('../src/data/solutionChat.js');
+  const messages=[{role:'assistant',kind:'greeting',text:'Hi'},
+    {role:'user',text:'Books'}, {role:'assistant',kind:'error',text:'Unavailable'},
+    {role:'assistant',text:'x'.repeat(900)}, {role:'user',text:'Try again'}];
+  const context=conversationForRequest(messages,'Try again');
+  assert.deepEqual(context.map(item=>item.role),['user','assistant']);
+  assert.equal(context[1].text.length,800);
+  assert.equal(conversationForRequest(Array.from({length:20},()=>({role:'user',text:'Hi'})),'Other').length,8);
+});
+
+test('network, quota, provider and session failures have distinct messages and keep the error kind', async () => {
+  const {solutionFailure}=await import('../src/data/solutionChat.js');
+  for(const status of [400,401,403,429,502,503,undefined]) assert.equal(solutionFailure({status}).kind,'error');
+  assert.match(solutionFailure({status:429}).text,/chat limit/);
+  assert.match(solutionFailure({status:401}).text,/Sign in again/);
+  assert.match(solutionFailure({status:503}).text,/Basic AI Foundry help still works/);
+  assert.match(solutionFailure({status:502}).text,/send the message again/);
+  assert.match(solutionFailure({}).text,/backend/);
+});

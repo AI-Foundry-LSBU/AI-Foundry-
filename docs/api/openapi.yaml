@@ -87,15 +87,22 @@ paths:
       operationId: checkExistingSolutions
       summary: Explain AI Foundry usage or check verified catalogue candidates (US10)
       description: |
-        Recognised AI Foundry usage questions return decision=help and a helpTopic
-        from reviewed server instructions, adapted to the signed-in role. These
-        answers need no verified catalogue entries, API key or provider call.
-        They explain the workflow without retrieving personal records or changing data.
-        helpTopic=submit lets the frontend show an Open opportunity form action.
-        Other messages use server-side Gemini for private developer experiments. Search retrieves up to
+        Common usage, identity and capability questions return decision=help and
+        a reviewed helpTopic using the signed-in role, without an AI call or verified entry.
+        Short help follow-ups use the earlier user topic. Other wording can be
+        interpreted by Gemini against reviewed topics; the server returns the selected
+        reviewed answer, never model-written navigation, links or action claims.
+        These replies explain the website without retrieving private records or changing data.
+        helpTopic=submit, submit_for_me or submission_writing lets the frontend
+        show an Open opportunity form action. Catalogue questions use server-side
+        Gemini for private developer experiments. Search retrieves up to
         eight active, verified candidates available to the caller; if no terms
         match, up to eight available entries form a bounded semantic fallback.
-        When no accessible verified entries exist, returns none without calling AI.
+        Explicit new problems search their own terms; short refinements retain up
+        to two relevant user turns. Earlier application-help turns are not search terms.
+        When no accessible verified entries exist, solution requests return none
+        without an AI call. Paraphrased website questions may still select a reviewed
+        help topic; if that interpretation fails, a reviewed clarification is returned.
         This is a bounded search, not proof that no university-wide solution exists.
         AI selects at most three candidate IDs or asks one relevant follow-up question.
         IDs are validated again on the server; names, descriptions, links and access
@@ -1444,7 +1451,7 @@ components:
           enum: [match, none, clarify, help, unavailable]
         helpTopic:
           type: string
-          description: Present only for reviewed application-help responses.
+          description: Present only for reviewed application-help responses. Selected locally or by Gemini, but the answer itself is always server-reviewed and role-aware.
           enum: [overview, identity, capabilities, thanks, service_status, opportunity, submit, submit_for_me, submission_writing, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in, scope, clarify_help]
         question:
           type: string

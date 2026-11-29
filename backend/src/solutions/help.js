@@ -55,7 +55,7 @@ const normalise = text => text.toLowerCase().replace(/[’]/g, "'").replace(/\s+
 
 function directTopic(question) {
   const asking = /^(how|where|what|why|who|which|can|could|would|will|please|help|show|tell|explain|i (?:want|need|would like) to)\b/.test(question);
-  if (/^(?:(?:hi|hello|hey)[, ]*)?(?:alice)?$/.test(question) || /^(help|help me|what can you do|how can you help(?: me)?|what is ai foundry|what does ai foundry do)$/.test(question)) return 'overview';
+  if (/^(?:(?:hi|hello|hey)[, ]*)?(?:alice)?$/.test(question) || /^(help|help me|i need help|can you help(?: me)?|what can (?:you do|i ask(?: you)?)|what do you do|how can you help(?: me)?|what is ai foundry|what does ai foundry do)$/.test(question)) return 'overview';
   if (/\b(?:are you|r u)\b.*\b(?:chat ?bot|ai|human|real person|robot)\b|\b(?:who are you|what are you|your name)\b/.test(question)) return 'identity';
   if (/^(?:thanks?(?: you)?|thank you|cheers|great thanks|okay thanks|ok thanks)(?: alice)?$/.test(question)) return 'thanks';
   if (/\bgemini\s*(?:working|workink)\b|\b(?:gemini|google|ai service)\b.*\b(?:working|workink|work|available|online|down|broken)\b|\b(?:are you working|is the ai working)\b/.test(question)) return 'service_status';
@@ -84,8 +84,10 @@ export function applicationHelp(text, role, previousMessages = []) {
     // cannot turn into trusted instructions, and the real session role is used.
     const previous = [...previousMessages].reverse().find(entry => entry.role === 'user');
     const context = previous && directTopic(normalise(previous.text));
-    if (context) topic = /^(?:what (?:should|do|can) i (?:write|put|include))/.test(question) && ['submit', 'submit_for_me', 'submission_writing', 'opportunity'].includes(context)
-      ? 'submission_writing' : /^can you do/.test(question) ? 'capabilities' : context;
+    const submissionContext = ['submit', 'submit_for_me', 'submission_writing', 'opportunity'].includes(context);
+    if (context) topic = /^(?:what (?:should|do|can) i (?:write|put|include))/.test(question) && submissionContext
+      ? 'submission_writing' : /^can you do/.test(question) ? submissionContext ? 'submit_for_me' : 'capabilities' : context;
+    else if (!previousMessages.length) topic = 'clarify_help';
   }
   return topic ? helpResponse(topic, role) : undefined;
 }

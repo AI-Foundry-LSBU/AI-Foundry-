@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { RotateCcw, Send } from "lucide-react";
 import { Button } from "./ui";
 import { requestApi } from "../data/apiRequest";
-import { greetingMessage, solutionReply } from "../data/solutionChat";
+import { conversationForRequest, greetingMessage, solutionFailure, solutionReply, starterQuestions } from "../data/solutionChat";
 
 function AliceAvatar() {
   return <svg className="alice-avatar" viewBox="0 0 40 40" role="img" aria-label="Alice">
@@ -32,31 +32,15 @@ export function SolutionChat({ onContinue }) {
 
   const sendText = (value) => {
     const text = value.trim();
-    if (!text || waiting) return;
+    if (!text || waiting || requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     const userMessage = { id: crypto.randomUUID(), role: "user", text };
-    const showedSolutions = messages.some((message) => message.solutions?.length);
-    const last = [...messages].reverse().find((message) => message.role === "assistant");
     setMessages([...messages, userMessage]);
     setDraft("");
     setTyping(true);
 
-    const rejected = (showedSolutions || last?.kind === "clarify")
-      && /none of these|not these|does not cover|doesn't cover|do not cover|don't cover|still need|not what i|something else|no suitable/.test(text.toLowerCase());
-    if (rejected) {
-      setMessages((current) => [...current, {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          kind: "none",
-          text: "If these suggestions do not meet your needs, continue to the form and describe what is missing."
-      }]);
-      setTyping(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    requestRef.current = controller;
-    const previousMessages = messages.filter((message) => message.kind !== "greeting")
-      .slice(-8).map(({ role, text: messageText }) => ({ role, text: messageText }));
+    const previousMessages = conversationForRequest(messages, text);
     requestApi("/solutions/check", {
       method: "POST",
       signal: controller.signal,
@@ -71,9 +55,9 @@ export function SolutionChat({ onContinue }) {
       setMessages((current) => [...current, {
         id: crypto.randomUUID(),
         role: "assistant",
-        kind: "none",
-        text: "Existing services could not be checked. Please try again, or continue to the form."
+        ...solutionFailure(error)
       }]);
+      setDraft((current) => current || text);
     }).finally(() => {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -103,7 +87,7 @@ export function SolutionChat({ onContinue }) {
         <AliceAvatar />
         <div>
           <h2 id="solution-chat-title">Alice</h2>
-          <p>Looks up existing London South Bank University services</p>
+          <p>Helps with AI Foundry and checks verified existing solutions</p>
         </div>
       </div>
       <div className="solution-chat-actions">
@@ -122,6 +106,9 @@ export function SolutionChat({ onContinue }) {
         <article className={`solution-message solution-${message.role}`}>
           <span className="solution-who">{message.role === "user" ? "You" : "Alice"}</span>
           <p>{message.text}</p>
+          {message.kind === "greeting" && !hasUserMessage && <div className="solution-starters">
+            {starterQuestions.map((question) => <Button key={question} type="button" variant="secondary" disabled={waiting} onClick={() => sendText(question)}>{question}</Button>)}
+          </div>}
           {message.solutions?.length > 0 && <ul className="solution-cards">
             {message.solutions.map((solution) => <li key={solution.id}>
               <h3>{solution.name}</h3>
@@ -131,7 +118,7 @@ export function SolutionChat({ onContinue }) {
               {solution.accessInstructions && <p>{solution.accessInstructions}</p>}
             </li>)}
           </ul>}
-          {(["none", "found"].includes(message.kind) || message.showFormAction) && <Button type="button" onClick={continueToForm}>
+          {(["none", "found", "error"].includes(message.kind) || message.showFormAction) && <Button type="button" onClick={continueToForm}>
             {message.showFormAction ? "Open opportunity form" : "Submit anyway"}
           </Button>}
         </article>
@@ -140,7 +127,7 @@ export function SolutionChat({ onContinue }) {
         <AliceAvatar />
         <p className="solution-typing" role="status">
           <span className="solution-dots" aria-hidden="true"><i /><i /><i /></span>
-          <span className="solution-who">Checking existing solutions</span>
+          <span className="solution-who">Alice is thinking</span>
         </p>
       </div>}
     </div>}
@@ -149,14 +136,14 @@ export function SolutionChat({ onContinue }) {
       event.preventDefault();
       sendText(draft);
     }}>
-      <label htmlFor={inputId}>Describe the problem</label>
+      <label htmlFor={inputId}>Ask Alice or describe the problem</label>
       <div className="solution-composer-box">
         <textarea
           id={inputId}
           rows={2}
           value={draft}
           maxLength={800}
-          placeholder="Describe the problem or what you are trying to achieve"
+          placeholder="Ask Alice a question…"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {

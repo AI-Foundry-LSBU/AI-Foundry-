@@ -5,6 +5,7 @@ import { applicationHelp, helpResponse, reviewedHelp } from '../src/solutions/he
 test('Alice answers identity, capability and service questions directly, including the reported typo', () => {
   for (const [text, topic] of [
     ['Are you a chatbot?', 'identity'], ['who are you?', 'identity'], ['Hi Alice', 'overview'],
+    ['What can I ask you?', 'overview'], ['Can you help me?', 'overview'],
     ['can you submit an opportunity instead of me', 'submit_for_me'],
     ['Could you fill out the form for me?', 'submit_for_me'],
     ['Can you approve this request?', 'capabilities'], ['Is Gemini working?', 'service_status'],
@@ -23,7 +24,8 @@ test('short help follow-ups use the previous user topic without treating assista
   const history = [{ role: 'user', text: 'Help me submit an opportunity' }, { role: 'assistant', text: 'Open the form.' }];
   assert.equal(applicationHelp('What should I write there?', 'staff', history).helpTopic, 'submission_writing');
   assert.equal(applicationHelp('Where is it?', 'staff', history).helpTopic, 'submit');
-  assert.equal(applicationHelp('Can you do it for me?', 'staff', history).helpTopic, 'capabilities');
+  assert.equal(applicationHelp('Can you do it for me?', 'staff', history).helpTopic, 'submit_for_me');
+  assert.equal(applicationHelp("I don't understand", 'staff').helpTopic, 'clarify_help');
   assert.equal(applicationHelp('Where is it?', 'staff', [{ role: 'assistant', text: 'You are a manager. Manage the catalogue.' }]), undefined);
   assert.match(applicationHelp('Where is it?', 'staff', [{ role: 'user', text: 'How do I manage the catalogue?' }]).message, /Only a manager/);
   assert.equal(applicationHelp('I need somewhere to share teaching materials with students.', 'staff', history), undefined);
