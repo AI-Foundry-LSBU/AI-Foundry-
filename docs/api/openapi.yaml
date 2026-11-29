@@ -1445,7 +1445,7 @@ components:
         helpTopic:
           type: string
           description: Present only for reviewed application-help responses.
-          enum: [overview, opportunity, submit, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in]
+          enum: [overview, identity, capabilities, thanks, service_status, opportunity, submit, submit_for_me, submission_writing, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in, scope, clarify_help]
         question:
           type: string
           nullable: true

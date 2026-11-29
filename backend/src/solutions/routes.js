@@ -38,7 +38,7 @@ export function solutionRoutes(pool, options = {}) {
   router.post('/solutions/check', requireRole('staff', 'manager', 'team'), limiter, express.json({ limit: '32kb' }), async (req, res) => {
     const { fields, text, previousMessages } = validateCheck(req.body);
     if (Object.keys(fields).length) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Check the conversation fields.', fields });
-    const help = applicationHelp(text, req.user.role);
+    const help = applicationHelp(text, req.user.role, previousMessages);
     if (help) return res.json(help);
     const role = req.user.role;
     try {
