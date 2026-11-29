@@ -194,10 +194,9 @@ From `backend/`, run `npm run db:migrate` before restarting the API. Migration
 opportunities, assessments and projects.
 
 1. Sign in with `manager@lsbu.ac.uk`. Create a delivery project from an approved opportunity if needed.
-2. Open **Benefits Reporting**, select **Record Benefit**, and choose a real project.
-3. Complete the category, description, measurement, estimated value, actual value, unit and date. Notes are optional. Select **Save Benefit**.
-4. Refresh, select **Edit**, change the values, and select **Update Benefit**. Refresh again and reopen the record to check every field.
-5. Open the linked project to see its associated benefits. Sign in with `engineer@lsbu.ac.uk` to verify read access. Staff and engineers receive 403 if they attempt to create or edit a benefit through the API.
+2. Use the authenticated manager benefit API to record a benefit for that project, following the full body in OpenAPI. The current live **Benefits Reporting** page renders a summary and bypasses the older Record Benefit form; those recording controls need frontend restoration.
+3. Read the saved benefit through GET /benefits/:id, update it through PUT and read it again to confirm persistence. Keep explicit null (not recorded) distinct from zero. See US11-reporting.md for recurrence fields and dated recognition rules.
+4. Open the linked project to see associated benefits. Engineers have read access; staff and engineers receive 403 if they attempt API writes. The US11 report page is a separate frontend integration task.
 
 The API provides `GET /api/v1/benefits`, optional filtering with
 `?projectId=...`, `GET /api/v1/benefits/:id`, `POST /api/v1/benefits` and
@@ -594,8 +593,10 @@ explicitly setting `verified=true` withdraws it until checked again. PUT resets
 omitted optional fields to their defaults; it is not a partial update.
 
 Staff and engineers cannot read manager-only catalogue entries or management
-metadata. Search filtering takes place in PostgreSQL. No catalogue management
-screen is included; use an authenticated API client for these endpoints.
+metadata. Search filtering takes place in PostgreSQL. Managers now use Solution
+Catalogue in the sidebar to add/edit entries, record verification and archive
+services. See [ChatBot-setup.md](ChatBot-setup.md) for the screen instructions;
+ordinary catalogue management no longer needs Console requests.
 
 ### Chatbot integration: Gemini for private experiments
 
@@ -606,9 +607,14 @@ Responses contain `decision` (`match`, `none`, `clarify`, `help`, or `unavailabl
 `question`, `matches`, `message`, and `canSubmit: true`. Matches include the
 current catalogue name, description, reason, HTTPS link or access instructions.
 The browser no longer contains its own list of six services. Reviewed application
-help answers submission/tracking and other usage questions without an AI call.
-Submission help provides an Open opportunity form action. It does not retrieve
-private records or change application data.
+help answers common identity, capability and workflow questions without an AI
+call. Short follow-ups retain the earlier user topic. Gemini can interpret other
+wording by selecting a reviewed, role-aware topic; the server supplies the answer,
+not model-written navigation. Submit-related help provides an Open opportunity
+form action. Help does not retrieve private records or change application data.
+Corrected requirements reach the checker, while explicit new problems use their
+own search terms. The browser no longer ends a chat just because a suggestion
+was rejected.
 
 The checker searches accessible verified entries, supplies at most eight
 candidates to Gemini and accepts at most three returned candidate IDs. Unknown
@@ -652,8 +658,8 @@ All external AI features now use the shared `src/ai/gemini.js` adapter: catalogu
 checks, benefit suggestions and opportunity benefit reviews. Their settings are
 GEMINI_API_KEY and GEMINI_MODEL; retired OpenAI variables can be removed.
 The private-only production guard applies to all three. Existing saved reviews
-are retained. Manual submission and benefit recording remain available on AI
-failure. See [ChatBot-setup.md](ChatBot-setup.md) for workflows, data sent to the
+are retained. Opportunity submission and the manual benefit API do not require
+AI; the current live page still needs its benefit-recording controls restored. See [ChatBot-setup.md](ChatBot-setup.md) for workflows, data sent to the
 provider, catalogue management, application help and testing.
 
 The route allows 20 checks per signed-in account per five minutes, using an
@@ -664,9 +670,10 @@ Google; verification metadata, access links and API credentials are not part
 of the prompt. Use synthetic coursework examples for these experiments and
 review Google's data-use terms. No zero-retention guarantee is made.
 
-On missing configuration or unsupported/production configuration (503), provider
-error/refusal/invalid output/timeout (502), provider quota exhaustion (503), or
-local route rate limiting (429), responses expose no provider details or keys
+For catalogue checks, missing or unsupported/production configuration and
+provider quota exhaustion return 503; other provider failures return 502. Local
+route rate limiting returns 429. Semantic website-help failures can instead
+return a reviewed clarification. Responses expose no provider details or keys
 and retain canSubmit=true. The frontend keeps Submit anyway available. Ordinary
 submission never requires a chatbot result. Restart cancels the browser request
 and ignores late responses.

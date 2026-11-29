@@ -1,485 +1,294 @@
-# AI Foundry: Gemini, Alice and catalogue guide
+# Alice and the solution catalogue
 
-Alice helps staff find existing solutions before submitting an opportunity, and
-explains how to use AI Foundry. The same Gemini configuration now powers the
-catalogue checker, benefit suggestions and opportunity benefit reviews.
+Alice helps staff check existing solutions before submitting an opportunity.
+She also explains AI Foundry and helps people work out what to write. Managers
+now maintain the catalogue through **Solution Catalogue** in the website;
+ordinary catalogue work no longer needs browser Console commands.
 
-This guide covers setup, maintaining any catalogue entry, application help, the
-main opportunity/project workflows and testing. Full first-time database setup
-is in [README.md](README.md); request schemas are in
-[OpenAPI](../docs/api/openapi.yaml).
+If the website already works on your computer, start with **Maintaining the
+catalogue** below. You do not need to create another API key or verify the same
+unchanged entries every time you restart.
 
-The backend already contains the chatbot's rules. The team supplies accurate catalogue
-descriptions, keywords and access details. Draft, archived and restricted entries are
-filtered before recommendations are returned. A no-match result means nothing suitable
-was found in the checked entries; it does not prove that no solution exists elsewhere.
+## Updating an existing local setup
 
-If your website is already running, try the application-help questions below,
-or go to **Section 5** for catalogue management. For normal restarts use
-**Section 4**. Setup and verification are not a daily checklist.
-
-## What Alice can answer
-
-| Type of question                                   | How it works                                                                  | Needs a verified catalogue entry?                  |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- |
-| "How do I submit or track an opportunity?"         | Reviewed application instructions from the backend; no Gemini call            | No                                                 |
-| "I need a way to share teaching materials."        | Catalogue search and a Gemini check, with a reason and access route           | Yes                                                |
-| "What is the status of my particular request?"     | Alice explains where to look; open the actual request to see its saved status | Alice does not look up private records in the chat |
-| Unrelated general knowledge or university policies | Outside this assistant's defined scope                                        | Use the appropriate service or source              |
-
-Application help covers submission, tracking, statuses, notifications, manager
-assessment/decisions, delivery projects, benefits, history, catalogue management
-and sign-in. Answers depend on the signed-in role. These are instructions, not
-commands: Alice cannot approve a request, save benefits, change roles, disclose
-credentials or submit a form for you.
-
-For submission help, Alice shows **Open opportunity form**. Clicking it opens
-the real form. The top-bar **Submit anyway** button remains available throughout.
-Application help works without a Google key or verified catalogue; actual
-solution recommendations still require both. Login and CSRF protection remain
-in force for help requests too.
-
-Try these questions in Alice:
-
-- "How can you help me?"
-- "What is an opportunity?"
-- "Help me to submit an opportunity."
-- "How do I track my request?"
-- "What do opportunity statuses mean?"
-- "How do notifications work?"
-- "How do I assess an opportunity?"
-- "How do I update project progress?"
-- "How do I record benefits?"
-- "Where can I view opportunity history?"
-- "How do I manage the catalogue?"
-
-## Using the main application workflows
-
-These steps describe the current screens. Alice can explain them, but you
-perform the actions in the website. Your account role controls access.
-
-| Workflow                      | Where and what to do                                                                                                                                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Staff submission              | Open Submit Opportunity, check solutions with Alice or select Submit anyway. Complete the title, department, problem and proposed improvement. Submit, then keep the confirmation reference. The request is saved with its date and initial Submitted status. |
-| Staff tracking                | Open My Opportunities and select your request. Refresh to load saved updates. You can only access your own requests.                                                                                                                                          |
-| Manager search and assessment | Open All Opportunities. Search/filter, select a request and review the five criteria, category and priority. Use Save Assessment for your reviewed changes.                                                                                                   |
-| Manager decision              | On the opportunity, use the decision controls and Save Decision. A rejection requires a reason. The decision and status are saved.                                                                                                                            |
-| Delivery setup                | A manager opens an approved opportunity and selects Move to Project Delivery. This creates a separate project linked to that opportunity.                                                                                                                     |
-| Engineer/manager progress     | Open Project Delivery and select a project. Use the permitted status/note controls and Save Progress. Available controls depend on role, assignment and stage. Refresh to confirm the saved change.                                                           |
-| Recording benefits            | A manager opens Benefits Reporting > Record Benefit, selects a delivery project and enters the measure, estimated and actual values, unit, date and other required fields. Use Save Benefit; Edit and Update Benefit change an existing record.               |
-| Comparing benefits            | Use Benefits Reporting. Compare estimated and actual values in the same unit. Hours, money, cases, percentages and durations are not one combined grand total. AI estimates are not measured actual results.                                                  |
-| Opportunity history           | A manager opens the opportunity's activity history to read changes, dates, users and decision reasons. Previous entries are read-only. The separate History navigation page lists completed projects.                                                         |
-| Notifications                 | Use the bell, open the linked opportunity and use Dismiss to mark the notification read. Notification/read state is saved. These are in-app notifications, not emails.                                                                                        |
-
-Opportunity review status and project delivery status are separate. A request
-can be approved before work starts. Project statuses are Not Started, In
-Progress, Testing and Completed. Completed projects appear in History.
-
-### AI suggestions and reviews
-
-The following calls all use `backend/src/ai/gemini.js` and the same
-`GEMINI_API_KEY` / `GEMINI_MODEL`:
-
-- **Catalogue checker:** asks for a suitable verified solution or a clarification.
-- **Benefit suggestion:** the manager-only benefit-suggestion endpoint returns a
-  draft measure. It does not save a benefit; review it before recording one.
-- **Opportunity benefit review:** the existing backend can generate and save an
-  AI review when an opportunity is submitted or opened. When a manager opens an
-  unassessed Submitted request, its initial AI assessment can also be saved,
-  moving it to Under Review. The manager should check/edit the assessment.
-  Approval/rejection remains a separate manager action.
-
-Having a Gemini key now enables those existing benefit AI features as well as
-the catalogue checker. Expect them to consume quota too. Changing provider does
-not delete saved records or automatically regenerate every previously saved
-review. AI-generated recommendations and scores need human checking. Normal
-submission and manual benefit recording remain available if AI is unavailable.
-
-For private experiments, use synthetic data. The benefit suggestion sends the
-selected opportunity text. The review also receives supplied context such as
-existing opportunity titles and benefit descriptions. The catalogue checker
-sends eligible candidate names/descriptions/keywords and bounded chat context;
-access links and private catalogue verification metadata are excluded. Application
-help sends no data to Google. Keep sensitive real records out of these experiments.
-
-## 1. Before starting
-
-Use a checkout containing the US10 changes. For a first-time project setup,
-follow [the backend README](README.md) first. It covers Node.js, PostgreSQL,
-database URLs, application accounts and passwords. This guide assumes that
-normal sign-in and opportunity submission already work.
-
-After pulling code, stop the backend with **Ctrl+C**. From the repository root:
+After pulling the latest code or applying the update, keep your existing `.env`
+and database. Stop the backend with Ctrl+C, then run from the repository root:
 
 ```bash
 cd backend
-npm ci
 npm run db:migrate
-```
-
-Run `npm ci` on a new checkout or when dependencies change. Migrations can be
-repeated: only files that have not already run are applied. The catalogue
-migration imports six **unverified drafts**, not six approved recommendations.
-The two `017_...sql` files have different full filenames, which the runner tracks
-separately. Keep both; do not rename already-applied migrations.
-
-Do not recreate the database or repeat first-time account setup every day.
-
-## 2. Get a Gemini key for private experiments
-
-1. Open [Google AI Studio API keys](https://aistudio.google.com/api-keys) and sign
-   in with your own Google account. Accept the terms if prompted.
-2. Create or select a project showing **Free tier** on the
-   [Projects page](https://aistudio.google.com/projects), without a linked active
-   billing account.
-3. Create a key in that project. Copy it into your private `backend/.env`.
-4. Keep billing disabled. Do not add payment details or upgrade to resolve a
-   quota error. If your account is not eligible for the free tier, stop here.
-
-Google controls availability, pricing and quota. The application cannot check
-your billing tier. A model with a free tier can still incur charges on a paid
-project. Do not share keys in GitHub, Teams, screenshots or this guide.
-
-## 3. Configure backend/.env
-
-Keep the existing database URLs, session secret and application passwords.
-Add or update these lines in **your private `backend/.env`**:
-
-```dotenv
-GEMINI_API_KEY=paste_your_own_Gemini_key_here
-GEMINI_MODEL=gemini-3.5-flash-lite
-```
-
-Replace the key placeholder with your own key. The model name is not a secret.
-The other supported model is `gemini-3.1-flash-lite`; other names are rejected.
-Both have a published free tier as checked on 26 November 2026. Account eligibility
-and availability still need checking in AI Studio.
-
-All external AI features now use Gemini. No OpenAI key is needed. You can remove
-old `OPENAI_API_KEY` and `OPENAI_MODEL` lines from your private `.env`; the
-application no longer reads them. Existing manual workflows and saved records
-remain available. Switching providers in future requires a code change, not
-just a different key in `.env`.
-
-Commit only placeholders in `.env.example`. Never commit `.env` or a real key.
-Restart the backend after changing `.env`.
-
-## 4. Start the local website
-
-Make sure PostgreSQL is running. In the first Terminal, from the repository root:
-
-```bash
-cd backend
 npm start
 ```
-
-Wait for `AI Foundry API listening at http://127.0.0.1:3000/api/v1`.
 
 In a second Terminal, from the repository root:
 
 ```bash
 cd frontend
-npm ci
 npm run dev
 ```
 
-Run the frontend `npm ci` on first setup or after a dependency change. Open the
-**Local** address printed by Vite. Keep both Terminals open. Normally Vite
-forwards `/api` requests to the backend on port 3000.
+Open the Local address printed by Vite. Run `npm ci` in each folder on a fresh
+checkout or when its dependencies change. This Alice update adds no dependencies,
+new environment variables or migrations. The migration command also picks up
+any earlier changes you have not applied. It skips files already recorded.
+Do not recreate/reseed an existing database to update Alice.
 
-| Application account   | Use                                               |
-| --------------------- | ------------------------------------------------- |
-| `manager@lsbu.ac.uk`  | Manage the catalogue                              |
-| `staff@lsbu.ac.uk`    | Test the staff chatbot and opportunity form       |
-| `staff2@lsbu.ac.uk`   | Test a second staff account                       |
-| `engineer@lsbu.ac.uk` | Test engineer access; cannot manage the catalogue |
+For a first-time setup, follow [README.md](README.md) for PostgreSQL, database
+URLs and application accounts. `npm run auth:configure` creates local account
+settings; seed accounts as described there. Existing accounts keep their current
+passwords. Do not repeat password setup during normal restarts.
 
-These are coursework application accounts. Use the passwords in your own
-private `.env`, such as `DEMO_MANAGER_PASSWORD`, rather than university passwords.
+## Gemini configuration
 
-## 5. Maintain the catalogue without a manager screen
+All external AI features use the same backend Gemini configuration: Alice's
+catalogue checker, benefit suggestions and opportunity benefit reviews. Common
+website-help answers also work with no key and no verified catalogue entry.
 
-This is a manager setup/maintenance task, not something every staff user does.
-Check each entry before approving it. Do not approve all drafts merely to make
-the chatbot respond.
+For the agreed **private developer experiment with billing disabled**:
 
-For a first test, use **List the entries**, check one entry, then use **Verify
-one checked entry** and go to Section 6. Adding, editing and archiving are
-separate maintenance examples, not steps you must all run in order.
+1. Open [Google AI Studio API keys](https://aistudio.google.com/api-keys).
+2. Use your own Google account and select a project marked Free tier without an
+   active linked billing account. Check the [Projects page](https://aistudio.google.com/projects).
+3. Create a key and put it only in your private `backend/.env`:
 
-### Check the content first
+   ```dotenv
+   GEMINI_API_KEY=replace_with_your_private_key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
 
-The researcher should provide the solution's name, accurate capabilities, useful
-keywords, link or access instructions, intended audience and the source used to
-check it. Confirm that the access route works. Do not put passwords, confidential
-information or unconfirmed claims in catalogue descriptions.
+4. Keep your database URLs, session secret and demo-password lines. Restart the
+   backend after changing `.env`. Do not put a key in the frontend, catalogue,
+   GitHub or Teams.
 
-Verification notes should say what was checked and cite the service owner or
-documentation. They are different from the backend instructions sent to Gemini.
+This build accepts gemini-3.5-flash-lite and gemini-3.1-flash-lite; it does not
+silently switch models. We kept the existing model settings. Check availability
+and quota in your own account. Google's pricing lists a free tier for these
+models, but a key belonging to a paid project can incur charges. The app cannot
+inspect the project's billing state. Do not add payment details or upgrade to
+work around a quota error for this experiment.
 
-### Open the Console on your local website
+Google's [terms](https://ai.google.dev/gemini-api/terms) require Paid Services
+when making an API client available to UK users. This remains the private
+experiment agreed by the team, not a free shared-site deployment configuration.
+The provider adapter remains disabled in production mode. No billing settings
+are changed by this update. See [pricing](https://ai.google.dev/gemini-api/docs/pricing)
+for Google's current terms of the free tier.
 
-Sign in as **manager@lsbu.ac.uk**. Open the browser developer tools and select
-**Console**. Run these commands there, not in Terminal or on a Google page.
-On Safari, enable developer features in Settings > Advanced if the Develop menu
-is unavailable, then open the JavaScript Console from Develop.
+No OpenAI key is needed. Retired OPENAI_API_KEY/OPENAI_MODEL lines are no longer
+read. Each teammate uses their own private setup; a ChatGPT subscription does
+not configure the application API.
 
-Paste the complete helper block once. It uses your signed-in session and obtains
-the CSRF token needed for writes. It does not contain an AI key or print your
-session token. Some Consoles reject `await` on its own, so the examples use
-functions and `.then(...)`.
+## Maintaining the catalogue
 
-```javascript
-window.catalogueApi = async function (path = "", method = "GET", body) {
-  if (body && JSON.stringify(body).includes("REPLACE")) {
-    throw new Error(
-      "Replace the sample text with checked information before saving.",
-    );
-  }
-  const authResponse = await fetch("/api/v1/auth/me");
-  if (!authResponse.ok) throw new Error("Sign in as the manager first.");
-  const account = await authResponse.json();
-  if (account.user.role !== "manager")
-    throw new Error("A manager account is required.");
+Sign in as `manager@lsbu.ac.uk` using **your locally configured application
+password**, then open **Solution Catalogue** in the sidebar (`/catalogue`).
+The other demo accounts are staff@lsbu.ac.uk, staff2@lsbu.ac.uk and
+engineer@lsbu.ac.uk. They cannot manage the catalogue. These identifiers are
+coursework accounts, not university mailboxes; university passwords do not apply.
 
-  const response = await fetch("/api/v1/solutions/catalogue" + path, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(method === "GET" ? {} : { "X-CSRF-Token": account.csrfToken }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const result = await response.json();
-  if (!response.ok)
-    throw new Error("HTTP " + response.status + ": " + JSON.stringify(result));
-  return result;
-};
+### Find an entry
 
-window.changeSolution = async function (name, changes) {
-  const result = await window.catalogueApi(
-    "?state=all&limit=50&q=" + encodeURIComponent(name),
-  );
-  const matches = result.items.filter((entry) => entry.name === name);
-  if (matches.length !== 1)
-    throw new Error("Use the exact name of one unique entry.");
-  const entry = matches[0];
-  const editable = Object.fromEntries(
-    [
-      "name",
-      "description",
-      "keywords",
-      "href",
-      "accessInstructions",
-      "visibility",
-      "active",
-      "verified",
-      "verificationNotes",
-    ].map((key) => [key, entry[key]]),
-  );
-  return window.catalogueApi("/" + entry.id, "PUT", {
-    ...editable,
-    ...changes,
-  });
-};
-```
+Use the search box and the **All**, **Verified**, **Draft** and **Archived** tabs.
+The six imported examples start as drafts. Their presence does not mean their
+capabilities have been checked. Use **Edit** beside the entry you want to change.
+If the catalogue grows beyond the loaded page, search to narrow it.
 
-Paste the helper again after refreshing/closing the page. Saved entries stay
-in PostgreSQL; the helper is just a Console shortcut. `changeSolution` preserves
-other editable fields because PUT expects a complete entry. If names are
-duplicated, stop and use an API client with the intended record's ID.
+### Add a solution
 
-### List the entries
+Select **Add a solution**, then enter:
 
-```javascript
-catalogueApi("?state=all&limit=50")
-  .then((result) => {
-    console.log("Total matches:", result.total);
-    console.table(
-      result.items.map((entry) => ({
-        name: entry.name,
-        description: entry.description,
-        href: entry.href,
-        accessInstructions: entry.accessInstructions,
-        active: entry.active,
-        verified: entry.verified,
-        visibility: entry.visibility,
-      })),
-    );
-  })
-  .catch(console.error);
-```
+| Field | What to enter |
+| --- | --- |
+| Name | The service's recognisable name |
+| Who can see it | Everyone for all signed-in application roles; Managers only for restricted manager information |
+| Description | Confirmed capabilities, intended users and important limitations |
+| Keywords | Useful terms people may use for the problem; select Add or press Enter/comma |
+| Link | A checked HTTPS address, if available |
+| How to reach it | Clear access instructions; required when no link is supplied |
+| Active | Leave on for an available draft/published entry; turn off to archive |
+| Verified | Tick only after checking the description and access route |
+| How you checked it | The source and what you checked; required when Verified is ticked |
 
-Use `state=draft`, `state=verified` or `state=archived` to narrow the list.
-At most 50 entries are returned per request. If there are more matches, add `q=`
-with a specific name or search term. A draft is active but unverified; an
-archived entry has `active: false`.
+Use **Save solution**. A draft is saved but cannot be recommended. Refresh the
+page to confirm it remains. Avoid duplicates: edit an existing imported entry
+rather than adding another record for the same service.
 
-### Choose the entry to maintain
+### Verify, edit or archive
 
-For an existing entry, copy its exact name from the list and set it once:
+- **Verify:** check the source, describe the check in How you checked it, tick
+  Verified, keep Active on and save. The server records the manager and date.
+- **Edit:** open Edit and save the corrected fields. If the capabilities/access
+  route need checking again, untick Verified and save while you review them.
+  The screen does not automatically uncheck an already selected Verified box.
+- **Archive:** open Edit, turn off Active and save. The record stays in Archived
+  and is excluded from new recommendations. A request already in progress also
+  rechecks changed/withdrawn entries before returning a recommendation.
+- **Restore for review:** enable Active, leave Verified off and save. Check and
+  verify the content before publishing it again.
 
-```javascript
-window.solutionName = "REPLACE with the exact catalogue entry name";
-```
+Describe what a service actually does, not everything related to its topic.
+For example, a page sharing course materials is not necessarily an automatic
+ID-card attendance scanner. Good descriptions and realistic keywords improve
+matching; keywords do not teach the model a capability the service lacks.
+Only verify an example such as Moodle after checking its actual source and
+relevant access instructions. Do not tick every example merely to populate chat.
 
-For example, use `window.solutionName = 'Moodle'` only when Moodle is the entry
-you want to change. Any uniquely named catalogue entry can be selected this way.
-The following edit, verify and archive examples use `solutionName`.
+The researcher supplies checked content; the manager enters and publishes it.
+Staff simply use the recommendations or submit anyway. Staff do not need to
+learn catalogue administration or handle an API key.
 
-### Add a new solution as a draft
+## What Alice now does
 
-Replace the sample text before running this. Supply a real HTTPS link in `href`
-or useful access instructions. Use it for a new service, rather than duplicating
-an imported entry such as Moodle.
+| Message | Expected behaviour |
+| --- | --- |
+| Are you a chatbot? | Introduces herself and explains her scope directly |
+| Can you submit an opportunity instead of me? | Explains that you review/submit it yourself and offers the real form |
+| Help me describe my problem | Gives practical guidance for the title, problem and proposed improvement |
+| What should I write there? after submission help | Uses the earlier user question to understand the follow-up |
+| How do I track my request? | Explains the correct screens for the signed-in role |
+| How do I manage the catalogue? | Managers get the screen instructions; other roles get the access explanation |
+| Is Gemini working? | Explains that a basic help reply is not a provider-health check |
+| A process problem | Searches verified accessible entries, then checks their suitability with Gemini |
+| That does not cover the approval step | Sends the correction to the checker so the conversation can continue |
+| Actually I need something different | Gives the new problem priority over earlier search keywords |
 
-```javascript
-catalogueApi("", "POST", {
-  name: "REPLACE with the solution name",
-  description: "REPLACE with its confirmed capabilities and intended use.",
-  keywords: ["REPLACE with a relevant keyword"],
-  href: null,
-  accessInstructions: "REPLACE with the confirmed access instructions.",
-  visibility: "all_users",
-  active: true,
-  verified: false,
-  verificationNotes: null,
-})
-  .then(console.log)
-  .catch(console.error);
-```
+Common identity, capability and workflow questions use reviewed server answers
+without a Gemini request. Less familiar website questions can use Gemini to
+select a reviewed topic. The model's invented navigation or action claims are
+not shown: the server supplies the selected role-aware answer. If that
+interpretation is unavailable, Alice asks which part of the website you mean.
 
-A successful creation returns the saved entry. Drafts cannot be recommended.
+For solution checks, Gemini receives a bounded set of up to eight accessible
+verified candidates and can select up to three or ask a relevant follow-up.
+Links and access instructions come from current database records. Unverified,
+archived and unauthorised entries cannot become recommendations. No match means
+nothing suitable was found in the checked set, not that no solution exists
+anywhere at LSBU. There is no external web search.
 
-### Edit an existing entry
+Alice cannot submit forms, edit records, approve requests, reset passwords or
+look up the private status of a particular request. She explains how to do the
+permitted action on the website. The last eight bounded chat messages provide
+context; this is not unlimited memory or a stored conversation history.
+Recommendations can still be imperfect, so test realistic cases and review the
+suggested service before relying on it.
 
-Choose the entry as shown above and edit the description before running.
-Return changed content to draft until it is checked.
+## Where the main workflows are
 
-```javascript
-changeSolution(solutionName, {
-  description: "REPLACE with the reviewed description.",
-  verified: false,
-  verificationNotes: null,
-})
-  .then(console.log)
-  .catch(console.error);
-```
+| Task | Current route through the website |
+| --- | --- |
+| Submit an opportunity | Submit Opportunity > Alice or Submit anyway > complete the form > Submit Opportunity |
+| Track your own submission | My Opportunities > select the request; staff use Completed in the sidebar for completed work |
+| Assess or decide | Manager: All Opportunities > request > reviewed assessment/decision controls |
+| Start delivery | Manager: open an approved opportunity > Move to Project Delivery |
+| Update delivery | Project Delivery > assigned/permitted project > Save Progress |
+| Find completed projects | Manager/engineer: History; completed projects leave the active delivery board |
+| Read opportunity history | Manager: open the opportunity's chronological activity history |
+| Notifications | Top-bar bell; select the linked opportunity; Dismiss marks it read |
+| Maintain solutions | Manager: Solution Catalogue > Add a solution or Edit |
+| Benefits | The live Benefits Reporting page shows a summary. The Record Benefit form is currently hidden; the recording API and US11 reporting API exist, but their frontend controls still need integration. |
 
-You can change keywords, `href`, access instructions or visibility in the same
-way. Use `all_users` for all signed-in application roles or `manager_only` for
-manager-only entries. Do not classify restricted information as `all_users`.
+Opportunity review and project delivery have separate statuses. Approval does
+not mean a project is already In Progress. AI benefit suggestions/reviews are
+drafts for human checking; they are not confirmed measured savings. Their
+existing provider calls share Gemini quota with catalogue checks, and saved
+reviews are not automatically regenerated by this update.
 
-### Verify one checked entry
+## Test the updated flow
 
-After reviewing its actual content and access route, replace the note below
-with the real source and capabilities checked. Do not run with the placeholder.
+1. Sign in as manager and save a genuinely checked, active, verified entry with
+   Everyone visibility. Refresh the catalogue to confirm the saved state.
+2. Sign in as staff, open Submit Opportunity and try the example help questions
+   above. Common help should work even with no verified entries or Google key.
+3. Describe a problem covered by your verified entry. Check the recommendation's
+   reason, link and access instructions against the catalogue.
+4. Explain a missing requirement. Alice should continue checking/clarifying rather
+   than automatically ending the chat. Change the topic and check it follows.
+5. Select Open opportunity form or Submit anyway. Complete the required fields,
+   submit, keep the reference and check My Opportunities after refreshing.
+6. Try a no-match case. Submission must remain available.
+7. In your private setup, temporarily remove the key and restart the backend.
+   A solution check with verified candidates should report unavailable. Common
+   help and opening/submitting the real opportunity form must still work.
+   Restore the key and restart when finished.
+8. Restart while a reply is pending. Its late result should not reappear.
+9. As staff/engineer, opening /catalogue must not reveal management records.
 
-```javascript
-changeSolution(solutionName, {
-  verified: true,
-  verificationNotes: "REPLACE with the source/link and what you checked.",
-})
-  .then(console.log)
-  .catch(console.error);
-```
+Use synthetic coursework examples. Do not share keys, cookies, tokens or real
+personal/confidential data while testing. No local key was needed for the
+simulated automated checks described below.
 
-Check that the result has `verified: true`, `active: true` and the correct
-visibility. The server records the manager and date automatically. This is
-application approval, not an approval request to Google or LSBU IT.
+## What is saved and what teammates need
 
-### Archive an entry
+Catalogue entries, verification and submitted opportunities are stored in
+PostgreSQL. Restarts do not remove them. The app keeps chat messages only in
+page state: Restart/refresh clears them. Do not assume this means Google retains
+nothing; provider handling follows Google's terms.
 
-After choosing the correct entry, this removes it from recommendations while
-keeping the database record:
+Git transfers code and migrations, not your private .env, passwords, API key or
+local database edits. Each teammate sets up their own database and key if they
+want private Gemini experiments. Each local manager enters/verifies the agreed
+catalogue content. Pulling code does not copy entries you verified on another
+laptop. Do not share .env to make setups match.
 
-```javascript
-changeSolution(solutionName, { active: false })
-  .then(console.log)
-  .catch(console.error);
-```
+Google receives eligible candidate names, descriptions, keywords and bounded
+chat context for checks. Semantic website-help interpretation also receives
+reviewed help for the signed-in role. Access links, private verification
+metadata and API credentials are excluded from prompts. Benefit AI features
+send the selected opportunity/context as documented in the README. Ordinary
+local help calls no provider.
 
-To restore it for review, use `{ active: true, verified: false, verificationNotes: null }`.
-It will need verification again before being recommended.
+## If something goes wrong
 
-## 6. Test it as staff
+The chat distinguishes a service failure from no matching catalogue entry and
+keeps the last question ready to resend. There are no automatic paid fallbacks
+or provider retries. Submit anyway stays available.
 
-First test application help: sign in as staff, open Submit Opportunity and ask
-"Help me to submit an opportunity". Use **Open opportunity form**, then return
-to Alice and ask how to track your request. These answers should work even when
-the key is missing or no entries are verified.
+| Result | Next step |
+| --- | --- |
+| Help answer | Follow the website instructions; common answers do not prove Gemini was called |
+| No available verified entries | Ask the manager to check publication/visibility, or submit anyway |
+| No suitable match | Explain what is missing or continue to the form |
+| Chat limit / HTTP 429 | Wait a few minutes; this app allows 20 chat requests per account per five minutes per API process |
+| HTTP 503 | Check the private key, allowed model, production setting and Google quota; do not enable billing to bypass a limit |
+| HTTP 502 | The provider request failed, timed out or returned an unusable reply; resend later or submit anyway |
+| HTTP 401/403 | Sign in again or refresh to restore the session; management needs a manager account |
+| HTTP 400 | Check the submitted message/fields; each message is limited to 800 characters |
+| No HTTP response | Check PostgreSQL, backend and frontend are running, and Vite's API target |
 
-Then test catalogue recommendations:
+For a developer report, use Network > the request ending in solutions/check.
+Share its status, response JSON, test question and approximate time. Do not share
+request headers, cookies or .env. A generic screenshot is not enough to identify
+Google quota versus a timeout. The provider timeout is 20 seconds and one
+attempt is made; detailed provider errors/keys are not forwarded to the browser.
 
-1. Verify at least one suitable `all_users` entry using the manager account.
-2. Sign out and sign in as `staff@lsbu.ac.uk`.
-3. Open **Submit Opportunity**. Alice should appear before the form.
-4. Describe a problem covered by the entry. For Moodle, try: "I need somewhere
-   to share module materials and assignments with students."
-5. Answer any follow-up. A recommendation should have a relevant reason and the
-   catalogue's link or access instructions. AI responses can vary.
-6. Select **Submit anyway**, complete the form and submit. Refresh **My
-   Opportunities** and check that the saved request is still there.
-7. Try an unrelated problem: a no-match or follow-up should still let you proceed.
-8. Test fallback in your private local setup: stop the backend, temporarily empty
-   `GEMINI_API_KEY`, restart it and send a message with a verified entry available.
-   **Submit anyway** must still work. Restore the key and restart afterward.
-9. Restart the chat while a request is pending. Its late response should not
-   appear in the restarted conversation.
+## Developer handoff
 
-Use synthetic coursework examples. The bounded conversation and eligible
-candidate names, descriptions and keywords are sent to Google. Access links
-and private verification metadata are excluded from that prompt. Links in
-recommendations come from our database, not the AI.
+The full contract is [OpenAPI](../docs/api/openapi.yaml). Paths start /api/v1.
+Use the existing session API helper; writes need its CSRF token.
 
-### What is saved?
+| Endpoint | Purpose |
+| --- | --- |
+| GET /solutions | Published accessible catalogue search |
+| GET /solutions/catalogue | Manager search including draft/archived states |
+| POST /solutions/catalogue | Manager creation |
+| PUT /solutions/catalogue/{id} | Full editable replacement, verification or archive |
+| POST /solutions/check | Common/semantic website help, catalogue check or clarification |
 
-- Catalogue entries and verification are saved in PostgreSQL. Restarting the app
-  does not remove them; verification does not need repeating on every launch.
-- Submitted opportunities are saved in PostgreSQL.
-- Chat messages are held in page state, not saved as a transcript by the app.
-  Refreshing/restarting the chat clears them. Provider handling follows Google's terms.
-- Each teammate's local database is separate. Git transfers code and migrations,
-  not entries or verifications changed on your laptop. A new database starts
-  with drafts. Coordinate checked content through SCRUM-143; each local manager
-  enters/verifies it in their own database. Do not share `.env`.
+The manager screen already uses the catalogue API. PUT is a full replacement;
+do not send a partial body from another client. Check requests use text and up
+to eight previousMessages with role user/assistant. Replies retain decision,
+question, matches, message and canSubmit=true; help replies include helpTopic.
+Submit-related help topics show Open opportunity form. No new migration or
+frontend environment variable is needed for these conversation improvements.
 
-## 7. If something fails
+To add a service, update and verify the catalogue through the manager screen.
+There is no retraining step. To add website knowledge, update reviewedHelp in
+[src/solutions/help.js](src/solutions/help.js), align it with the actual screen
+and add tests. Common wording can be handled locally; Gemini can select a
+reviewed topic for other phrasing. No model response can introduce a new
+unreviewed workflow or retrieve private records through the help path.
 
-The chatbot currently shows the same general message for several failures. It
-does not reveal the exact provider error. A failed check does not delete the
-catalogue and must not prevent submission.
-
-Open developer tools > **Network**, reproduce the error once, then select the
-request ending in `solutions/check`. Note its HTTP status and **Response** JSON.
-Share those with the developer, the test message and approximate time. Do not
-share headers, cookies, tokens, keys or the complete `.env`.
-
-| HTTP status               | What to check                                                                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200 with `decision: help` | Reviewed application instructions. No Gemini call or catalogue match is needed.                                                                         |
-| 200 with `decision: none` | Nothing suitable in the checked set. Confirm entries are verified, active and visible. This is not an AI-service error.                                 |
-| 400                       | Inspect the returned `fields`; input failed validation.                                                                                                 |
-| 401                       | Sign in again; the session may have expired.                                                                                                            |
-| 403                       | Check account role and, for writes, the CSRF token. Management needs a manager.                                                                         |
-| 404                       | Check that the backend has the US10 routes and that the URL/record ID is correct.                                                                       |
-| 429                       | The app allows 20 checks per account per five minutes per API process. Wait or submit anyway.                                                           |
-| 502                       | Provider failure, timeout, blocked reply or invalid response. The browser response does not distinguish these causes.                                   |
-| 503                       | Check the Gemini key, supported model, production guard and Google quota. A Google 429 becomes a safe 503 response. Do not enable billing to bypass it. |
-| No HTTP response          | Check both servers and PostgreSQL, and that Vite targets the correct backend.                                                                           |
-
-The shared provider adapter has a 20-second timeout and makes one attempt per
-call, with no paid-model switch or other provider fallback. Output caps are
-1,024 tokens for catalogue checks and benefit suggestions, and 4,096 for reviews.
-A screenshot saying "could not be checked" is not enough to diagnose quota
-failure. The original intermittent provider failure has not been diagnosed from
-a live response. Submission-help questions are now answered locally and no longer
-depend on a provider call.
-
-## 8. Automated checks
-
-With PostgreSQL running and `TEST_DATABASE_URL` set in your private `.env`, run
-from the repository root:
+With PostgreSQL running and TEST_DATABASE_URL set, run from the root:
 
 ```bash
 npm --prefix backend test
@@ -487,69 +296,19 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-Tests use isolated schemas and synthetic fixtures, with simulated provider
-responses. They do not call Gemini or use your real key. The integrated
-Gemini/application-help version passed 111 backend tests, three frontend tests
-and a frontend build in the development workspace. Browser checks covered
-application help, opening the real form, recommendations, fallback and saving
-an opportunity. Provider responses were simulated in those checks. This does
-not verify every teammate's Google account, quota or live response quality. Record manual
-acceptance results separately.
+The updated code passes 145 backend tests, nine frontend tests and the frontend
+build. These include role enforcement, context/search switching, rejected
+recommendations, null-safe reporting regressions and provider-failure paths.
+Browser checks also covered the real manager catalogue form, saved verification
+after refresh, contextual chat, continuing after a rejected suggestion, opening
+and saving an opportunity after a provider failure, restart cancellation, staff
+access restrictions and a 390-pixel mobile viewport. Provider replies were
+simulated; no real key was used. These checks do not establish the quality or
+availability of every live Gemini response. Record private live-provider tests
+separately.
 
-## 9. API hand-off for the frontend
-
-The contract is in [docs/api/openapi.yaml](../docs/api/openapi.yaml). All paths
-below start with `/api/v1`. Use the existing session and API helper; do not use
-`X-User-Email`. Writes require `X-CSRF-Token`.
-
-| Method and path                                     | Purpose                                                      | Access                                         |
-| --------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
-| `GET /solutions?q=...&limit=20`                     | Search active, verified, accessible entries                  | Signed-in staff, managers and engineers        |
-| `GET /solutions/catalogue?state=all&limit=50&q=...` | Search management records, including drafts/archived entries | Manager only                                   |
-| `POST /solutions/catalogue`                         | Create a draft or checked entry                              | Manager only + CSRF                            |
-| `PUT /solutions/catalogue/{id}`                     | Replace editable fields; also verify/archive                 | Manager only + CSRF                            |
-| `POST /solutions/check`                             | Check candidates against a problem/conversation              | Signed-in staff, managers and engineers + CSRF |
-
-Catalogue write fields are `name`, `description`, `keywords`, `href`,
-`accessInstructions`, `visibility`, `active`, `verified` and `verificationNotes`.
-Name and description are required. Supply an HTTPS link or access instructions.
-A verified entry requires verification notes. Do not send IDs, timestamps or
-verifier metadata in a write body. PUT is a complete replacement, not a partial
-update: preserve other editable fields. Omitting `verified` defaults it to
-false. The optional manager screen can use these endpoints without a new API.
-
-The checker accepts `{ text, previousMessages }`: text is 1–800 characters and
-previousMessages is optional, with up to eight `{ role, text }` entries. Roles
-are `user` or `assistant`; each message is 1–800 characters. Success responses
-use `match`, `none`, `clarify` or `help`, with `question`, `matches`, `message`
-and `canSubmit: true`. Help responses include `helpTopic`; `submit` lets the
-frontend display the Open opportunity form button. Service failures use `decision: unavailable` and retain
-`canSubmit: true`. Keep a visible route to the form when the request fails.
-
-## 10. Adding more knowledge or help
-
-For another existing solution, use Section 5 to add its description, keywords
-and access route, then verify it after checking the source. This works for any
-appropriate catalogue service, not only Moodle. Saved catalogue updates are
-available to subsequent searches; no retraining or server restart is required.
-The researcher supplies the content and the manager publishes it. A shared
-research document is not automatically imported into the database.
-
-For another application-help question, the developer updates the reviewed
-answers and recognised wording in [src/solutions/help.js](src/solutions/help.js),
-adds/updates the help tests and aligns this guide with the real screens. Do not
-add unimplemented features or institution-wide policies as if they were verified
-application instructions. More varied free-form help would be a separate change
-requiring its own grounding and tests.
-
-This does not add a manager catalogue screen. Its optional frontend task can use
-the existing API. The current document explains the Console alternative.
-
-## References
-
-Google documentation checked on 26 November 2026:
-
-- [API keys](https://ai.google.dev/gemini-api/docs/api-key)
-- [Billing and tiers](https://ai.google.dev/gemini-api/docs/billing)
-- [Gemini 3.5 Flash-Lite pricing](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
-- [Gemini API terms and data use](https://ai.google.dev/gemini-api/terms)
+Google references checked on 29 November 2026:
+[API keys](https://ai.google.dev/gemini-api/docs/api-key),
+[pricing](https://ai.google.dev/gemini-api/docs/pricing),
+[structured outputs](https://ai.google.dev/gemini-api/docs/structured-output),
+[terms](https://ai.google.dev/gemini-api/terms).
