@@ -23,13 +23,28 @@ export function cardsFor(matches) {
 }
 
 export function solutionReply(result) {
+  const source = replySource(result);
   if (result.decision === 'help') return {
-    kind: 'help', text: result.message, showFormAction: ['submit', 'submit_for_me', 'submission_writing'].includes(result.helpTopic)
+    kind: 'help', text: result.message, showFormAction: ['submit', 'submit_for_me', 'submission_writing'].includes(result.helpTopic), ...source
   };
   const cards = result.decision === 'match' ? cardsFor(result.matches) : [];
-  if (cards.length) return { kind: 'found', text: result.message, solutions: cards };
-  if (result.decision === 'clarify' && result.question) return { kind: 'clarify', text: result.message || result.question };
-  return { kind: 'none', text: result.message || 'No suitable verified solution was found. You can submit an opportunity.' };
+  if (cards.length) return { kind: 'found', text: result.message, solutions: cards, ...source };
+  if (result.decision === 'clarify' && result.question) return { kind: 'clarify', text: result.message || result.question, ...source };
+  return { kind: 'none', text: result.message || 'No suitable verified solution was found. You can submit an opportunity.', ...source };
+}
+
+export function replySource(result) {
+  if (result.responseSource === 'gemini' && result.ai?.attempted === true && result.ai.status === 'answered') {
+    return { sourceLabel: 'Gemini', requestId: result.requestId };
+  }
+  if (result.responseSource === 'fallback') {
+    const descriptions = { not_configured: 'not configured', disabled: 'AI disabled', unsupported_model: 'unsupported model',
+      quota: 'quota reached', timeout: 'timed out', network: 'provider connection failed', provider_error: 'provider error',
+      invalid_response: 'answer could not be validated', catalogue_changed: 'catalogue changed',
+      rate_limited: 'chat limit reached', request_rejected: 'request rejected', backend_error: 'server error' };
+    return { sourceLabel: `Fallback · ${descriptions[result.ai?.status] ?? 'AI reply unavailable'}`, requestId: result.requestId };
+  }
+  return {};
 }
 
 export const starterQuestions = ['What can you do?', 'Help me describe my problem', 'How do I track my request?'];
@@ -43,7 +58,17 @@ export function conversationForRequest(messages, currentText) {
 }
 
 export function solutionFailure(error) {
-  const message = error.status === 429
+  const diagnosticMessages = {
+    not_configured: 'Gemini is not configured on this server. Ask the project developer to check the backend settings. You can still select Submit anyway.',
+    disabled: 'AI replies are disabled for this setup. You can still select Submit anyway to open the form.',
+    unsupported_model: 'The configured AI model is not supported by this setup. Ask the project developer to check it. You can still open the form.',
+    quota: 'Gemini\'s request quota was reached. Try again later, or select Submit anyway.',
+    timeout: 'Gemini took too long to reply. You can send the message again later or select Submit anyway.',
+    invalid_response: 'Gemini returned an answer Alice could not validate. You can send the message again or select Submit anyway.'
+  };
+  const message = error.responseSource === 'fallback' && diagnosticMessages[error.ai?.status]
+    ? diagnosticMessages[error.ai.status]
+    : error.status === 429
     ? 'You have reached the chat limit for now. Wait a few minutes before sending again, or select Submit anyway.'
     : error.status === 401
       ? 'Your session has ended. Sign in again to continue.'
@@ -56,5 +81,7 @@ export function solutionFailure(error) {
             : error.status === 502
               ? "I couldn't finish that solution check. You can send the message again or select Submit anyway."
               : "I couldn't reach AI Foundry. Check that the website and backend are running, then send again. You can still open the opportunity form.";
-  return { kind: 'error', text: message };
+  const source = replySource(error);
+  return { kind: 'error', text: message, ...source,
+    ...(!source.sourceLabel && error.status === undefined ? { sourceLabel: 'Connection error' } : {}) };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardsFor, greetingMessage, solutionReply } from '../src/data/solutionChat.js';
+import { cardsFor, greetingMessage, solutionReply, solutionFailure } from '../src/data/solutionChat.js';
 
 const card = { id: 'a-dynamic-database-id', name: 'New verified service', description: 'A newly added capability.', reason: 'Matches the workflow.', href: 'https://example.com/new', accessInstructions: null };
 
@@ -58,4 +58,30 @@ test('network, quota, provider and session failures have distinct messages and k
   assert.match(solutionFailure({status:503}).text,/open the opportunity form/);
   assert.match(solutionFailure({status:502}).text,/send the message again/);
   assert.match(solutionFailure({}).text,/backend/);
+});
+
+test('generated clarification retains its acknowledgement and backend-verified source',()=>{
+  const reply=solutionReply({decision:'clarify',question:'Who approves it?',message:'Understood: approval matters. Who approves it?',
+    responseSource:'gemini',ai:{attempted:true,status:'answered'},requestId:'request-one'});
+  assert.equal(reply.text,'Understood: approval matters. Who approves it?');
+  assert.equal(reply.sourceLabel,'Gemini');
+  assert.equal(reply.requestId,'request-one');
+});
+
+test('source labels distinguish real validated AI replies, fallback and unknown transport',async()=>{
+  const {replySource}=await import('../src/data/solutionChat.js');
+  assert.deepEqual(replySource({responseSource:'gemini',ai:{attempted:false,status:'not_configured'}}),{});
+  assert.equal(replySource({responseSource:'fallback',ai:{status:'not_configured'}}).sourceLabel,'Fallback · not configured');
+  assert.equal(replySource({responseSource:'fallback',ai:{status:'quota'}}).sourceLabel,'Fallback · quota reached');
+  assert.equal(replySource({responseSource:'fallback',ai:{status:'catalogue_changed'}}).sourceLabel,'Fallback · catalogue changed');
+  assert.equal(solutionFailure({}).sourceLabel,'Connection error');
+});
+
+test('configuration and quota errors say what failed without pretending to answer as Gemini',()=>{
+  const missing=solutionFailure({status:503,responseSource:'fallback',ai:{attempted:false,status:'not_configured'},requestId:'local-request'});
+  assert.match(missing.text,/Gemini is not configured/);
+  assert.equal(missing.sourceLabel,'Fallback · not configured');
+  const quota=solutionFailure({status:503,responseSource:'fallback',ai:{attempted:true,status:'quota'}});
+  assert.match(quota.text,/quota was reached/);
+  assert.notEqual(quota.sourceLabel,'Gemini');
 });

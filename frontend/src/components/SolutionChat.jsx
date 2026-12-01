@@ -106,6 +106,7 @@ export function SolutionChat({ onContinue }) {
         <article className={`solution-message solution-${message.role}`}>
           <span className="solution-who">{message.role === "user" ? "You" : "Alice"}</span>
           <p>{message.text}</p>
+          {message.sourceLabel && <small className="solution-response-source" title={message.requestId ? `Request ${message.requestId}` : undefined}>{message.sourceLabel}</small>}
           {message.kind === "greeting" && !hasUserMessage && <div className="solution-starters">
             {starterQuestions.map((question) => <Button key={question} type="button" variant="secondary" disabled={waiting} onClick={() => sendText(question)}>{question}</Button>)}
           </div>}

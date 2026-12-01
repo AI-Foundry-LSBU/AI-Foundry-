@@ -106,6 +106,12 @@ paths:
         No-match is a bounded catalogue result, not a university-wide search claim.
         Provider failures return unavailable instead of a pretend successful help
         template. Credentials and private verification metadata are never prompted.
+        responseSource=gemini is set by the server only for a validated answer that
+        survives catalogue rechecks. Otherwise responseSource=fallback. ai.attempted/status
+        distinguish preflight configuration, provider failure, limits and withheld
+        answers. requestId correlates optional safe ALICE_DIAGNOSTICS logs; no
+        prompts, user IDs, catalogue content or keys are logged. This describes
+        this request, never a global health monitor or a future availability promise.
         Limited to 20 checks per signed-in account per five minutes per API process.
         Uses a Google Free-tier project without linked billing; the server cannot
         verify the Google billing tier. This private adapter is disabled in production.
@@ -144,6 +150,9 @@ paths:
                 matches: []
                 canSubmit: true
                 message: Is this a staff meeting room or a student study room?
+                responseSource: gemini
+                requestId: 0b2f3314-828d-4f7d-b495-d5f86ac82391
+                ai: {attempted: true, status: answered, elapsedMs: 820}
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -1441,7 +1450,7 @@ components:
           maxLength: 240
     SolutionCheckResult:
       type: object
-      required: [decision, question, matches, canSubmit, message]
+      required: [decision, question, matches, canSubmit, message, responseSource, requestId, ai]
       properties:
         decision:
           type: string
@@ -1466,6 +1475,31 @@ components:
           type: string
           maxLength: 800
           description: Generated plain-text answer grounded in supplied facts, or an explicit fallback. Never contains access URLs; these come from catalogue cards.
+        responseSource:
+          type: string
+          enum: [gemini, fallback]
+          description: Server verified. Gemini means a validated provider reply was displayed; fallback means it was unavailable or withheld.
+        requestId:
+          type: string
+          format: uuid
+          description: Per-request correlation ID, not an account or session identifier.
+        ai:
+          $ref: '#/components/schemas/AliceDiagnostics'
+    AliceDiagnostics:
+      type: object
+      additionalProperties: false
+      required: [attempted, status, elapsedMs]
+      properties:
+        attempted:
+          type: boolean
+          description: Whether a provider request was attempted. False for missing configuration, disabled/unsupported models, invalid inputs and local rate limits.
+        status:
+          type: string
+          enum: [answered, not_configured, disabled, unsupported_model, quota, timeout, network, provider_error, invalid_response, catalogue_changed, rate_limited, request_rejected, backend_error]
+        elapsedMs:
+          type: integer
+          minimum: 0
+          description: Elapsed server handling time, including catalogue work; not provider-only latency.
     SolutionCheckFailure:
       allOf:
         - $ref: '#/components/schemas/SolutionCheckResult'
