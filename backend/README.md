@@ -606,21 +606,22 @@ optional `previousMessages`: up to eight `{ "role": "user" | "assistant",
 Responses contain `decision` (`match`, `none`, `clarify`, `help`, or `unavailable`),
 `question`, `matches`, `message`, and `canSubmit: true`. Matches include the
 current catalogue name, description, reason, HTTPS link or access instructions.
-The browser no longer contains its own list of six services. Reviewed application
-help answers common identity, capability and workflow questions without an AI
-call. Short follow-ups retain the earlier user topic. Gemini can interpret other
-wording by selecting a reviewed, role-aware topic; the server supplies the answer,
-not model-written navigation. Submit-related help provides an Open opportunity
-form action. Help does not retrieve private records or change application data.
-Corrected requirements reach the checker, while explicit new problems use their
-own search terms. The browser no longer ends a chat just because a suggestion
-was rejected.
+The browser no longer contains its own list of six services. Every ordinary chat
+turn now requests a generated Gemini answer, including identity, role questions,
+website help and drafting. Reviewed website facts and the authenticated role
+are supplied as context; a paragraph is not substituted for the model answer.
+Help works with an empty catalogue when Gemini is configured. Source labels
+show Gemini only for a validated displayed reply; failures are explicit fallbacks.
+Submission-related help can open the actual form, but Alice cannot save/submit
+or retrieve private records. Corrected requirements reach the checker, while
+full new problems use their own search terms.
 
 The checker searches accessible verified entries, supplies at most eight
 candidates to Gemini and accepts at most three returned candidate IDs. Unknown
-IDs are discarded. Links and access instructions come from PostgreSQL, never
-from the model. Entries changed, archived, unverified or restricted during an
-AI call are discarded before the reply. Search is bounded; a no-match response
+IDs cause the answer to be rejected. Links and access instructions come from
+PostgreSQL, never the model. Every prompt candidate is rechecked after generation;
+if one changed/was withdrawn/restricted, the whole answer is withheld so generated
+prose cannot expose stale catalogue content. Search is bounded; a no-match response
 is not a claim that no solution exists anywhere at LSBU.
 
 **Agreed scope: private developer experiments, with Google billing disabled.**
@@ -648,8 +649,8 @@ by Google and must be checked in your own account.
 
 Requests use Google's generateContent endpoint, a server-only x-goog-api-key
 header, JSON Schema output, a 20-second timeout, minimal thinking and a
-1,024-token output cap for catalogue checks and benefit suggestions; reviews
-have a 4,096-token cap. No Google Search tools, other paid tools, fallback models
+2,048-token output cap for Alice replies, 1,024 for benefit suggestions and
+4,096 for reviews. No Google Search tools, other paid tools, fallback models
 or automatic retries in the provider adapter are enabled. There is no fallback
 to another provider. An exhausted Google quota returns a safe 503 response and staff can still submit an opportunity.
 No new package or database migration is needed for this provider change.
@@ -666,17 +667,32 @@ The route allows 20 checks per signed-in account per five minutes, using an
 in-memory limiter for the single-process prototype. Multiple API replicas would
 need a shared limiter store. This feature saves no conversation transcript.
 Eligible catalogue descriptions/keywords and bounded chat context are sent to
-Google; verification metadata, access links and API credentials are not part
-of the prompt. Use synthetic coursework examples for these experiments and
+Google alongside reviewed website facts and the authenticated permission role;
+verification metadata, access links and API credentials are not part of the prompt. Use synthetic coursework examples for these experiments and
 review Google's data-use terms. No zero-retention guarantee is made.
 
 For catalogue checks, missing or unsupported/production configuration and
 provider quota exhaustion return 503; other provider failures return 502. Local
-route rate limiting returns 429. Semantic website-help failures can instead
-return a reviewed clarification. Responses expose no provider details or keys
+route rate limiting returns 429. Ordinary help failures are explicit unavailable
+responses too, not silently substituted FAQ answers. Responses expose no provider details or keys
 and retain canSubmit=true. The frontend keeps Submit anyway available. Ordinary
 submission never requires a chatbot result. Restart cancels the browser request
 and ignores late responses.
+
+### Verify the provider connection
+
+From backend/, run `npm run alice:check`. This makes one real Gemini request
+using the existing private .env, with no database/catalogue requirement, and
+prints a validated generated answer or safe failure category. It uses one
+request from your quota. The automated suite uses simulated provider transport.
+
+Chat responses contain responseSource, requestId and ai (attempted/status/elapsedMs).
+Only the server supplies these. Gemini labels a validated answer that passed
+catalogue rechecks; Fallback distinguishes missing configuration, quota, timeout,
+invalid output or a withdrawn catalogue answer. Optional ALICE_DIAGNOSTICS=true
+logs only that metadata and HTTP status, never prompts, replies, user IDs,
+catalogue content, credentials or raw errors. Keep it off when not needed.
+The browser's connection-error label does not claim Google was contacted.
 
 Run backend checks with npm test and TEST_DATABASE_URL set as described above.
 From frontend/, run npm test and npm run build. Provider responses in automated

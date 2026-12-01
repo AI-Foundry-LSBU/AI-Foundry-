@@ -1,7 +1,8 @@
 # Alice and the solution catalogue
 
-Alice helps staff check existing solutions before submitting an opportunity.
-She also explains AI Foundry and helps people work out what to write. Managers
+Alice uses Gemini to answer the actual question, discuss a problem and help
+prepare an opportunity. Verified catalogue entries support solution recommendations.
+She no longer chooses a stock answer from a keyword rule. Managers
 now maintain the catalogue through **Solution Catalogue** in the website;
 ordinary catalogue work no longer needs browser Console commands.
 
@@ -29,8 +30,8 @@ npm run dev
 
 Open the Local address printed by Vite. Run `npm ci` in each folder on a fresh
 checkout or when its dependencies change. This Alice update adds no dependencies,
-new environment variables or migrations. The migration command also picks up
-any earlier changes you have not applied. It skips files already recorded.
+new required settings or migrations. Optional request diagnostics are described
+below. The migration command also picks up earlier changes you have not applied. It skips files already recorded.
 Do not recreate/reseed an existing database to update Alice.
 
 For a first-time setup, follow [README.md](README.md) for PostgreSQL, database
@@ -41,8 +42,11 @@ passwords. Do not repeat password setup during normal restarts.
 ## Gemini configuration
 
 All external AI features use the same backend Gemini configuration: Alice's
-catalogue checker, benefit suggestions and opportunity benefit reviews. Common
-website-help answers also work with no key and no verified catalogue entry.
+catalogue checker, benefit suggestions and opportunity benefit reviews. Alice now
+uses Gemini for ordinary website questions too. Website help does not need a
+verified catalogue entry, but it does need a working private Gemini configuration.
+If a call fails, the chat clearly identifies the fallback; it does not pretend
+that a local paragraph was an AI answer. Opening/submitting the real form remains available.
 
 For the agreed **private developer experiment with billing disabled**:
 
@@ -77,6 +81,57 @@ for Google's current terms of the free tier.
 No OpenAI key is needed. Retired OPENAI_API_KEY/OPENAI_MODEL lines are no longer
 read. Each teammate uses their own private setup; a ChatGPT subscription does
 not configure the application API.
+
+## Check whether Gemini actually answered
+
+After restarting the backend, ask **what can staff do** in Alice. The reply
+should explain staff permissions rather than list Alice's capabilities. Under
+a successfully validated AI reply, the site now displays **Gemini**.
+
+- **Gemini:** this request received a usable provider reply and passed catalogue
+  rechecks. It is not a promise that every later request will work.
+- **Fallback · not configured:** no provider request was made; the backend did
+  not find a usable key. Check the private .env and restart the correct backend.
+- **Fallback · quota reached / timed out / provider error:** a provider request
+  was attempted but could not produce a usable reply.
+- **Fallback · answer could not be validated:** Google returned something that
+  failed the reply checks; it is not displayed as a Gemini answer.
+- **Fallback · catalogue changed:** generation completed but catalogue content
+  changed before the response. The generated answer was withheld. Send again.
+- **Connection error:** the browser did not get a usable application response.
+  Check the backend/frontend connection; this does not prove Google was contacted.
+
+For a direct check from Terminal, run inside backend/:
+
+```bash
+npm run alice:check
+```
+
+It reads the existing private .env and makes **one real Gemini request** asking
+what staff can do. It needs no database, session or verified entry. Success
+prints `Gemini returned a validated answer.` followed by the generated response.
+Failure prints a safe category and whether a provider request was attempted;
+it does not print the key or raw provider error. This consumes one request from
+your project's quota and respects the same allowed-model/production restrictions.
+It does not enable billing or switch providers. You run it yourself; automated
+checks below use simulated transport and do not prove your live key works.
+
+If Terminal succeeds but the website fails, confirm that the website is pointing
+at the backend you restarted. Check Vite's API target and close an old duplicate
+backend process if it is serving the previous code. A reply without the new
+source information may mean the old backend/frontend is still running.
+
+Optional safe backend logs can be enabled in your private .env:
+
+```dotenv
+ALICE_DIAGNOSTICS=true
+```
+
+Restart the backend. Each check logs a request ID, response source, safe outcome,
+attempt flag and elapsed time. No questions, replies, user IDs, catalogue content,
+keys or cookies are logged. Hover the source label or inspect the response's
+requestId to correlate a request. You can turn logging off again; it is not
+required for the source labels or normal use. Never paste your whole .env.
 
 ## Maintaining the catalogue
 
@@ -147,20 +202,32 @@ learn catalogue administration or handle an API key.
 | What should I write there? after submission help | Uses the earlier user question to understand the follow-up |
 | How do I track my request? | Explains the correct screens for the signed-in role |
 | How do I manage the catalogue? | Managers get the screen instructions; other roles get the access explanation |
-| Is Gemini working? | Explains that a basic help reply is not a provider-health check |
+| Is Gemini working? | The question itself requests a generated reply; the server source label shows whether that round trip succeeded |
+| What can staff do? | Answers about staff permissions, using the authenticated role and public role definitions |
 | A process problem | Searches verified accessible entries, then checks their suitability with Gemini |
 | That does not cover the approval step | Sends the correction to the checker so the conversation can continue |
 | Actually I need something different | Gives the new problem priority over earlier search keywords |
 
-Common identity, capability and workflow questions use reviewed server answers
-without a Gemini request. Less familiar website questions can use Gemini to
-select a reviewed topic. The model's invented navigation or action claims are
-not shown: the server supplies the selected role-aware answer. If that
-interpretation is unavailable, Alice asks which part of the website you mean.
+Every ordinary conversational turn is sent to Gemini when configuration,
+access and limits permit it: greetings, identity questions, website help,
+role questions, drafting and catalogue checks. There is no keyword-to-answer
+routing or replacement by a ready-made paragraph. The model receives reviewed
+website facts, the server-authenticated role and bounded conversation context.
+Its message is displayed after response validation. The topic tag is only
+for grounding and relevant form actions, not a stored answer to paste.
+
+Alice can help draft a title, problem and proposed improvement from what you
+tell her. Draft text remains in the conversation: it is not automatically copied
+into the form, saved or submitted. Review it and enter the details yourself.
+Generated replies can still be wrong; review the answer and actual website
+records rather than treating chat as proof of a completed action.
 
 For solution checks, Gemini receives a bounded set of up to eight accessible
 verified candidates and can select up to three or ask a relevant follow-up.
-Links and access instructions come from current database records. Unverified,
+Links and access instructions come from current database records. A reply with
+unknown candidate IDs is rejected rather than partly displayed. If any prompt
+candidate changes while generation is running, the entire answer is withheld
+so generated prose cannot expose withdrawn information. Unverified,
 archived and unauthorised entries cannot become recommendations. No match means
 nothing suitable was found in the checked set, not that no solution exists
 anywhere at LSBU. There is no external web search.
@@ -198,7 +265,8 @@ reviews are not automatically regenerated by this update.
 1. Sign in as manager and save a genuinely checked, active, verified entry with
    Everyone visibility. Refresh the catalogue to confirm the saved state.
 2. Sign in as staff, open Submit Opportunity and try the example help questions
-   above. Common help should work even with no verified entries or Google key.
+   above. With a working key, help should be generated even with no verified entries;
+   check the Gemini source label and the content of the answer.
 3. Describe a problem covered by your verified entry. Check the recommendation's
    reason, link and access instructions against the catalogue.
 4. Explain a missing requirement. Alice should continue checking/clarifying rather
@@ -207,9 +275,9 @@ reviews are not automatically regenerated by this update.
    submit, keep the reference and check My Opportunities after refreshing.
 6. Try a no-match case. Submission must remain available.
 7. In your private setup, temporarily remove the key and restart the backend.
-   A solution check with verified candidates should report unavailable. Common
-   help and opening/submitting the real opportunity form must still work.
-   Restore the key and restart when finished.
+   Ask what staff can do. Expect Fallback · not configured, not a successful
+   template answer. Opening/submitting the real form must still work.
+   Restore the key, restart and check the next reply shows Gemini.
 8. Restart while a reply is pending. Its late result should not reappear.
 9. As staff/engineer, opening /catalogue must not reveal management records.
 
@@ -230,12 +298,13 @@ want private Gemini experiments. Each local manager enters/verifies the agreed
 catalogue content. Pulling code does not copy entries you verified on another
 laptop. Do not share .env to make setups match.
 
-Google receives eligible candidate names, descriptions, keywords and bounded
-chat context for checks. Semantic website-help interpretation also receives
-reviewed help for the signed-in role. Access links, private verification
+Google receives eligible candidate names, descriptions, keywords, bounded
+conversation context and reviewed website facts for the signed-in role. These
+are used for generated answers, including ordinary help questions. Access links, private verification
 metadata and API credentials are excluded from prompts. Benefit AI features
-send the selected opportunity/context as documented in the README. Ordinary
-local help calls no provider.
+send the selected opportunity/context as documented in the README. All ordinary chat replies now use the provider; only
+labelled failure/status fallbacks and the initial welcome are local. This uses
+more Google requests than the earlier local FAQ flow, so quota still matters.
 
 ## If something goes wrong
 
@@ -245,7 +314,8 @@ or provider retries. Submit anyway stays available.
 
 | Result | Next step |
 | --- | --- |
-| Help answer | Follow the website instructions; common answers do not prove Gemini was called |
+| Gemini source label | A validated provider answer for this request; check its content, not just the label |
+| Fallback source label | Use the category to diagnose configuration, quota, timeout or validation; no pretend AI answer |
 | No available verified entries | Ask the manager to check publication/visibility, or submit anyway |
 | No suitable match | Explain what is missing or continue to the form |
 | Chat limit / HTTP 429 | Wait a few minutes; this app allows 20 chat requests per account per five minutes per API process |
@@ -256,8 +326,9 @@ or provider retries. Submit anyway stays available.
 | No HTTP response | Check PostgreSQL, backend and frontend are running, and Vite's API target |
 
 For a developer report, use Network > the request ending in solutions/check.
-Share its status, response JSON, test question and approximate time. Do not share
-request headers, cookies or .env. A generic screenshot is not enough to identify
+Share its HTTP status, responseSource, ai, requestId and a synthetic test question.
+Avoid sharing private catalogue text or conversation data. Never share request
+headers, cookies or .env. A generic screenshot is not enough to identify
 Google quota versus a timeout. The provider timeout is 20 seconds and one
 attempt is made; detailed provider errors/keys are not forwarded to the browser.
 
@@ -272,21 +343,26 @@ Use the existing session API helper; writes need its CSRF token.
 | GET /solutions/catalogue | Manager search including draft/archived states |
 | POST /solutions/catalogue | Manager creation |
 | PUT /solutions/catalogue/{id} | Full editable replacement, verification or archive |
-| POST /solutions/check | Common/semantic website help, catalogue check or clarification |
+| POST /solutions/check | Generated grounded conversation, catalogue checks or clarification |
 
 The manager screen already uses the catalogue API. PUT is a full replacement;
 do not send a partial body from another client. Check requests use text and up
 to eight previousMessages with role user/assistant. Replies retain decision,
 question, matches, message and canSubmit=true; help replies include helpTopic.
-Submit-related help topics show Open opportunity form. No new migration or
-frontend environment variable is needed for these conversation improvements.
+The server adds responseSource, requestId and ai (attempted/status/elapsedMs).
+The model cannot set those diagnostics. Submit-related help shows Open opportunity
+form. No migration or frontend environment variable is needed. Model replies
+are capped at 800 characters, follow-up questions/reasons at 240; the Alice
+provider output cap is 2,048 tokens. Benefit suggestions remain at 1,024 and
+benefit reviews at 4,096. The shared timeout remains 20 seconds with no auto-retry.
 
 To add a service, update and verify the catalogue through the manager screen.
-There is no retraining step. To add website knowledge, update reviewedHelp in
-[src/solutions/help.js](src/solutions/help.js), align it with the actual screen
-and add tests. Common wording can be handled locally; Gemini can select a
-reviewed topic for other phrasing. No model response can introduce a new
-unreviewed workflow or retrieve private records through the help path.
+There is no retraining step. To add website knowledge, update applicationKnowledge
+in [src/solutions/help.js](src/solutions/help.js), align the facts with the actual
+screen and add tests. These are grounding notes, not replies. The model writes
+a contextual answer. Backend permissions continue to enforce all actual reads
+and writes; Alice has no private-record lookup or mutation tools. Prompts ask
+for grounded answers, but model prose is not a formal proof of factual correctness.
 
 With PostgreSQL running and TEST_DATABASE_URL set, run from the root:
 
@@ -296,14 +372,15 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-The updated code passes 145 backend tests, nine frontend tests and the frontend
+The updated code passes 154 backend tests, 12 frontend tests and the frontend
 build. These include role enforcement, context/search switching, rejected
 recommendations, null-safe reporting regressions and provider-failure paths.
-Browser checks also covered the real manager catalogue form, saved verification
-after refresh, contextual chat, continuing after a rejected suggestion, opening
-and saving an opportunity after a provider failure, restart cancellation, staff
-access restrictions and a 390-pixel mobile viewport. Provider replies were
-simulated; no real key was used. These checks do not establish the quality or
+Browser checks covered the three reported questions (identity, Gemini status
+and staff permissions) through the actual adapter, empty-catalogue help, draft
+wording, catalogue publication, correction/follow-up, source labels, missing-key
+recovery, quota fallback, real submission, restart cancellation, access checks
+and a 390-pixel mobile viewport. Google HTTP transport was simulated; no real
+key or Google quota was used. These checks do not establish the quality or
 availability of every live Gemini response. Record private live-provider tests
 separately.
 
