@@ -28,7 +28,7 @@ export function solutionReply(result) {
   };
   const cards = result.decision === 'match' ? cardsFor(result.matches) : [];
   if (cards.length) return { kind: 'found', text: result.message, solutions: cards };
-  if (result.decision === 'clarify' && result.question) return { kind: 'clarify', text: result.question };
+  if (result.decision === 'clarify' && result.question) return { kind: 'clarify', text: result.message || result.question };
   return { kind: 'none', text: result.message || 'No suitable verified solution was found. You can submit an opportunity.' };
 }
 
@@ -52,7 +52,7 @@ export function solutionFailure(error) {
         : error.status === 400
           ? 'That message could not be sent. Check the text and try again, or select Submit anyway.'
           : error.status === 503
-            ? 'The AI check is unavailable right now. Basic AI Foundry help still works. You can try again later or select Submit anyway.'
+            ? 'The AI is unavailable right now. You can try again later or select Submit anyway to open the opportunity form.'
             : error.status === 502
               ? "I couldn't finish that solution check. You can send the message again or select Submit anyway."
               : "I couldn't reach AI Foundry. Check that the website and backend are running, then send again. You can still open the opportunity form.";

@@ -55,7 +55,7 @@ test('network, quota, provider and session failures have distinct messages and k
   for(const status of [400,401,403,429,502,503,undefined]) assert.equal(solutionFailure({status}).kind,'error');
   assert.match(solutionFailure({status:429}).text,/chat limit/);
   assert.match(solutionFailure({status:401}).text,/Sign in again/);
-  assert.match(solutionFailure({status:503}).text,/Basic AI Foundry help still works/);
+  assert.match(solutionFailure({status:503}).text,/open the opportunity form/);
   assert.match(solutionFailure({status:502}).text,/send the message again/);
   assert.match(solutionFailure({}).text,/backend/);
 });

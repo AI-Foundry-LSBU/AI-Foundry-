@@ -3,13 +3,12 @@ import { rateLimit } from 'express-rate-limit';
 import { requireRole } from '../middleware/requireRole.js';
 import { normaliseSolutionCheck, requestSolutionCheck } from './check.js';
 import { findPublishedSolutions, publicSolution, searchSolutions } from './queries.js';
-import { applicationHelp, reviewedHelp, helpResponse } from './help.js';
-import { catalogueQuery, isApplicationQuestion } from './context.js';
+import { applicationKnowledge } from './help.js';
+import { catalogueQuery } from './context.js';
 
-const noneMessage = 'No suitable verified solution was found in the checked catalogue entries. You can submit an opportunity.';
 const unavailable = {
   code: 'SOLUTION_CHECK_UNAVAILABLE', decision: 'unavailable', question: null, matches: [], canSubmit: true,
-  message: 'Existing solutions could not be checked. You can still submit an opportunity.'
+  message: 'Alice could not get an AI response. You can still open the form and submit an opportunity.'
 };
 
 function validateCheck(body) {
@@ -39,8 +38,6 @@ export function solutionRoutes(pool, options = {}) {
   router.post('/solutions/check', requireRole('staff', 'manager', 'team'), limiter, express.json({ limit: '32kb' }), async (req, res) => {
     const { fields, text, previousMessages } = validateCheck(req.body);
     if (Object.keys(fields).length) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Check the conversation fields.', fields });
-    const help = applicationHelp(text, req.user.role, previousMessages);
-    if (help) return res.json(help);
     const role = req.user.role;
     try {
       const query = catalogueQuery(text, previousMessages, role);
@@ -48,25 +45,23 @@ export function solutionRoutes(pool, options = {}) {
       // A bounded fallback set permits semantic checks and clarification when
       // the user used different vocabulary. It obeys exactly the same ACL.
       if (!candidates.length) ({ rows: candidates } = await searchSolutions(pool, { role, limit: 8 }));
-      if (!candidates.length && !isApplicationQuestion(text)) return res.json({ decision: 'none', question: null, matches: [], canSubmit: true,
-        message: 'There are no verified catalogue entries available to your account yet. You can still ask about using AI Foundry or submit an opportunity.' });
-      const help = reviewedHelp(role);
-      const result = normaliseSolutionCheck(await check(text, { candidates, previousMessages, help }), candidates, Object.keys(help));
-      if (!result) return res.status(502).json({ ...unavailable, code: 'SOLUTION_CHECK_FAILED' });
-      if (result.decision === 'help') return res.json(helpResponse(result.helpTopic, role));
+      const knowledge = applicationKnowledge(role);
+      const result = normaliseSolutionCheck(await check(text, { candidates, previousMessages, role, knowledge }), candidates, Object.keys(knowledge));
+      if (!result) throw Object.assign(new Error('Invalid AI response'), { status: 502, reason: 'invalid_response' });
       // A manager might withdraw/change a solution while the provider is busy.
       // Recheck publication, ACL and the content version before returning cards.
-      const current = await findPublishedSolutions(pool, result.matches.map((entry) => entry.id), role);
-      const snapshots = new Map(candidates.map((entry) => [entry.id, entry.content_version]));
-      const allowed = new Map(current.filter((entry) => snapshots.get(entry.id) === entry.content_version).map((entry) => [entry.id, entry]));
-      const matches = result.matches.flatMap((entry) => allowed.has(entry.id)
-        ? [{ ...publicSolution(allowed.get(entry.id)), reason: entry.reason }] : []);
-      const decision = result.decision === 'match' && !matches.length ? 'none' : result.decision;
-      return res.json({ decision, question: result.question, matches, canSubmit: true,
-        message: decision === 'clarify' ? result.question : decision === 'match'
-          ? 'These verified catalogue entries may help. Check their details, or submit anyway.' : noneMessage });
+      // Generated prose may refer to any prompt candidate, not just selected
+      // cards. Withdraw the entire answer if any candidate changed meanwhile.
+      const current = await findPublishedSolutions(pool, candidates.map(entry => entry.id), role);
+      const snapshots = new Map(candidates.map(entry => [entry.id, entry.content_version]));
+      if (current.length !== candidates.length || current.some(entry => snapshots.get(entry.id) !== entry.content_version)) {
+        return res.json({ decision: 'none', question: null, matches: [], canSubmit: true,
+          message: 'The catalogue changed while I was checking. Please send your question again, or submit an opportunity.' });
+      }
+      const allowed = new Map(current.map(entry => [entry.id, entry]));
+      const matches = result.matches.map(entry => ({ ...publicSolution(allowed.get(entry.id)), reason: entry.reason }));
+      return res.json({ ...result, matches, canSubmit: true });
     } catch (error) {
-      if (isApplicationQuestion(text)) return res.json(helpResponse('clarify_help', role));
       // Do not forward provider errors, response bodies, keys or hidden records.
       return res.status(error.status === 503 ? 503 : 502).json({ ...unavailable,
         code: error.status === 503 ? 'SOLUTION_CHECK_UNAVAILABLE' : 'SOLUTION_CHECK_FAILED' });

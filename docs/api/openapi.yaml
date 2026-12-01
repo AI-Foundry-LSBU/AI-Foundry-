@@ -87,35 +87,32 @@ paths:
       operationId: checkExistingSolutions
       summary: Explain AI Foundry usage or check verified catalogue candidates (US10)
       description: |
-        Common usage, identity and capability questions return decision=help and
-        a reviewed helpTopic using the signed-in role, without an AI call or verified entry.
-        Short help follow-ups use the earlier user topic. Other wording can be
-        interpreted by Gemini against reviewed topics; the server returns the selected
-        reviewed answer, never model-written navigation, links or action claims.
-        These replies explain the website without retrieving private records or changing data.
-        helpTopic=submit, submit_for_me or submission_writing lets the frontend
-        show an Open opportunity form action. Catalogue questions use server-side
-        Gemini for private developer experiments. Search retrieves up to
-        eight active, verified candidates available to the caller; if no terms
-        match, up to eight available entries form a bounded semantic fallback.
-        Explicit new problems search their own terms; short refinements retain up
-        to two relevant user turns. Earlier application-help turns are not search terms.
-        When no accessible verified entries exist, solution requests return none
-        without an AI call. Paraphrased website questions may still select a reviewed
-        help topic; if that interpretation fails, a reviewed clarification is returned.
-        This is a bounded search, not proof that no university-wide solution exists.
-        AI selects at most three candidate IDs or asks one relevant follow-up question.
-        IDs are validated again on the server; names, descriptions, links and access
-        instructions come from current catalogue records, not model output.
-        Withdrawn, restricted or changed candidates are discarded before responding.
-        Never sends private verification metadata or API keys in the prompt.
+        Every valid conversational turn requests a generated Gemini reply,
+        including website help, identity, role questions and empty catalogues.
+        There is no keyword-to-answer routing or replacement by a help paragraph.
+        Reviewed website facts, the server-authenticated role and up to eight
+        conversation turns ground the answer. helpTopic identifies grounding/action
+        context; message contains the newly generated answer (up to 800 characters).
+        The assistant cannot retrieve private records or change application data.
+        Submit-related topics allow an Open opportunity form action.
+        Catalogue retrieval selects up to eight active, verified accessible records.
+        Full new problems use their own terms; short refinements retain recent user
+        context. Up to three candidate IDs may become cards. All names/descriptions,
+        links and access instructions come from current database records, not AI.
+        Generated text cannot contain URLs or HTML. Unknown candidate IDs and their
+        associated prose are discarded. Every prompt candidate is rechecked after
+        generation; if any changed/was withdrawn/restricted, the whole answer is
+        withheld to prevent stale prose exposing withdrawn catalogue information.
+        No-match is a bounded catalogue result, not a university-wide search claim.
+        Provider failures return unavailable instead of a pretend successful help
+        template. Credentials and private verification metadata are never prompted.
         Limited to 20 checks per signed-in account per five minutes per API process.
         Uses a Google Free-tier project without linked billing; the server cannot
         verify the Google billing tier. This private adapter is disabled in production.
         Google terms require a separate paid-services decision for UK user-facing deployment.
         Only gemini-3.5-flash-lite and gemini-3.1-flash-lite are accepted. No paid
         fallback, OpenAI fallback, automatic retry or external search tool is enabled.
-        Timeout is 20 seconds; output cap is 1024 tokens. No-match, provider failure and rate limiting never
+        Timeout is 20 seconds; Alice's output cap is 2048 tokens. No-match, provider failure and rate limiting never
         prevent POST /opportunities; canSubmit is always true in check results.
         Previous messages are bounded client context, not a server-persisted transcript.
       security:
@@ -1451,8 +1448,8 @@ components:
           enum: [match, none, clarify, help, unavailable]
         helpTopic:
           type: string
-          description: Present only for reviewed application-help responses. Selected locally or by Gemini, but the answer itself is always server-reviewed and role-aware.
-          enum: [overview, identity, capabilities, thanks, service_status, opportunity, submit, submit_for_me, submission_writing, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in, scope, clarify_help]
+          description: Present for generated help responses. Identifies the reviewed grounding topic; message is generated for the question, not copied from that topic.
+          enum: [identity, role_permissions, roles, capabilities, opportunity, submit, submit_for_me, submission_writing, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in, service_status, scope]
         question:
           type: string
           nullable: true
@@ -1467,6 +1464,8 @@ components:
           enum: [true]
         message:
           type: string
+          maxLength: 800
+          description: Generated plain-text answer grounded in supplied facts, or an explicit fallback. Never contains access URLs; these come from catalogue cards.
     SolutionCheckFailure:
       allOf:
         - $ref: '#/components/schemas/SolutionCheckResult'
