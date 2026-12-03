@@ -80,6 +80,20 @@ test('provider failures retain safe categories and never forward raw content',as
     e=>e.status===502&&e.reason===reason&&!e.message.includes('API-SECRET'));
 });
 
+test('a brief provider outage is tried once more, while a rejected key is not',async()=>{
+  let calls=0;
+  const help={decision:'help',helpTopic:'tracking',question:null,matches:[],message:'Open My Opportunities and select the request.'};
+  const result=await requestSolutionCheck('How do I track my request?',{apiKey:'test-key',fetchImpl:async()=>{
+    calls++;
+    return calls===1?new Response('busy',{status:503}):completion(help);
+  }});
+  assert.equal(calls,2);
+  assert.equal(result.message,help.message);
+  calls=0;
+  await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',fetchImpl:async()=>{calls++;return new Response('no',{status:401});}}),e=>e.reason==='provider');
+  assert.equal(calls,1);
+});
+
 test('quota makes one call without retries, model switching or OpenAI fallback',async()=>{
   const urls=[];
   await assert.rejects(()=>requestSolutionCheck('books',{candidates,apiKey:'PRIVATE-KEY',fetchImpl:async url=>{
