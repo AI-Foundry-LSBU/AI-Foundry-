@@ -55,9 +55,10 @@ function StatCard({
   value,
   detail,
   icon: Icon,
-  tone = "blue"
+  tone = "blue",
+  className = ""
 }) {
-  return <Card className="stat-card">
+  return <Card className={`stat-card ${className}`.trim()}>
       <div className={`stat-icon stat-${tone}`}>
         <Icon size={20} />
       </div>

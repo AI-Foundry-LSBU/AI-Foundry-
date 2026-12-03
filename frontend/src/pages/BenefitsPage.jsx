@@ -55,8 +55,8 @@ function CompletedSummary() {
     {!completed.length ? <EmptyState title="No completed opportunities yet" text="Totals appear here after a delivered project is completed." /> : <>
       <div className="stats-grid four">
         <StatCard label="Completed opportunities" value={completed.length} detail="Included in this summary" icon={CheckCircle2} tone="amber" />
-        <StatCard label="Time saved" value={`${whole(hoursActual)} hours/month`} detail={`${whole(hoursEstimated)} hours/month were estimated`} icon={Clock3} tone="violet" />
-        <StatCard label="Money saved" value={`${formatCurrency(moneyActual)}/year`} detail={`${formatCurrency(moneyEstimated)}/year were estimated`} icon={CircleDollarSign} tone="green" />
+        <StatCard className="stat-card-padded" label="Time saved" value={<><span className="stat-figure">{whole(hoursActual)}</span><span className="stat-unit">hours/month</span></>} detail={`${whole(hoursEstimated)} hours/month were estimated`} icon={Clock3} tone="violet" />
+        <StatCard className="stat-card-padded" label="Money saved" value={<><span className="stat-figure">{formatCurrency(moneyActual)}</span><span className="stat-unit">/year</span></>} detail={`${formatCurrency(moneyEstimated)}/year were estimated`} icon={CircleDollarSign} tone="green" />
         <StatCard label="Better service" value={`${serviceYes} of ${completed.length}`} detail={serviceNo ? `${serviceNo} did not improve service` : "Every completed opportunity improved service"} icon={BriefcaseBusiness} tone="blue" />
       </div>
       <div className="benefit-report-grid">
@@ -107,7 +107,8 @@ function TimeColumns({ estimated, actual }) {
     { label: "Actual", value: actual, x: origin + barWidth + gap, fill: "#c44f88" }
   ];
   const ticks = [0, top / 2, top];
-  return <svg className="chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Time saved. Estimated ${whole(estimated)} hours per month. Actual ${whole(actual)} hours per month.`}>
+  return <div className="time-columns">
+    <svg className="chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Time saved. Estimated ${whole(estimated)} hours per month. Actual ${whole(actual)} hours per month.`}>
     {ticks.map((tick) => <g key={tick}>
       <line x1={pad.l} x2={width - pad.r} y1={yAt(tick)} y2={yAt(tick)} stroke="#eceef5" />
       <text className="chart-tick" x={pad.l - 8} y={yAt(tick) + 4} textAnchor="end">{whole(tick)}</text>
@@ -118,7 +119,8 @@ function TimeColumns({ estimated, actual }) {
       <text className="chart-label" x={bar.x + barWidth / 2} y={yAt(bar.value) - 8} textAnchor="middle">{whole(bar.value)}</text>
       <text className="chart-label" x={bar.x + barWidth / 2} y={height - 12} textAnchor="middle">{bar.label}</text>
     </g>)}
-  </svg>;
+    </svg>
+  </div>;
 }
 
 function moneyTop(value) {
