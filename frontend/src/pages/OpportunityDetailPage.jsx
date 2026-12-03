@@ -664,7 +664,7 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
                   <strong>{projectId ? "Add planned dates" : "Ready for delivery"}</strong>
                   <span>
                     {projectId
-                      ? "The project is already in Not Started. Add a start and target date if you have them."
+                      ? `Delivery is ${deliveryStatus || "Not Started"}. Add a start and target date if you have them.`
                       : "Create a linked project and add planned dates if available."}
                   </span>
                 </div>

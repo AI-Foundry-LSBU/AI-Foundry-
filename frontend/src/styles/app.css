@@ -3836,6 +3836,8 @@ button.project-progress {
 
 .money-scale { padding: 24px 32px 32px; }
 
+.time-columns { padding: 12px 36px 32px; }
+
 .money-scale-track {
   position: relative;
   height: 22px;
@@ -4237,6 +4239,35 @@ button.project-progress {
     width: 100%;
     max-width: none;
   }
+}
+
+/* A dashboard with one card should use the full width, in line with the stats above it. */
+.dashboard-grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stat-content {
+  min-width: 0;
+}
+
+.stat-card.stat-card-padded {
+  padding: 24px 28px 26px;
+}
+
+.stat-card-padded .stat-figure,
+.stat-card-padded .stat-unit {
+  display: block;
+}
+
+.stat-card-padded .stat-unit {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.stat-content small {
+  overflow-wrap: break-word;
 }
 
 .solution-starters {
