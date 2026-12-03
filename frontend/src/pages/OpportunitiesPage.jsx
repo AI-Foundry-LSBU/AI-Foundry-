@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { getOpportunityDisplayStatus } from "../data/opportunitiesApi";
+import { getOpportunityDisplayStatus, saveOpportunityPriority } from "../data/opportunitiesApi";
 import { departments, opportunityStatuses } from "../data/options";
 import { claimDeliveryProject } from "../data/projectsApi";
 import { useOpportunities } from "../data/useOpportunities";
@@ -27,8 +27,13 @@ export function OpportunitiesPage() {
   const [priority, setPriority] = useState("All");
   const [assigning, setAssigning] = useState("");
   const [assignError, setAssignError] = useState("");
+  const [priorityOverrides, setPriorityOverrides] = useState({});
+  const [priorityError, setPriorityError] = useState("");
+  const [savingPriority, setSavingPriority] = useState("");
   const isStaff = role === "Staff";
   const isEngineer = role === "AI Foundry Engineer";
+  const isManager = role === "Digital Project Manager";
+  const shownPriority = (item) => priorityOverrides[item.id] ?? item.priority;
   const useLiveList = isStaff || role === currentUser.role;
   const scope = isStaff ? "mine" : isEngineer ? "approved" : "all";
   const live = useOpportunities(useLiveList ? currentUser.email : null, scope);
@@ -54,7 +59,7 @@ export function OpportunitiesPage() {
   const searchText = search.trim().toLowerCase();
   const matchesSearch = (item) => !searchText || `${item.id} ${item.title} ${item.department} ${item.submittedBy ?? ""}`.toLowerCase().includes(searchText);
   const matchesDepartment = (item) => department === "All" || item.department === department;
-  const matchesPriority = (item) => priority === "All" || item.priority === priority;
+  const matchesPriority = (item) => priority === "All" || shownPriority(item) === priority;
   const narrowed = scoped.filter(
     (item) => matchesSearch(item) && matchesDepartment(item) && matchesPriority(item)
   );
@@ -136,7 +141,7 @@ export function OpportunitiesPage() {
         {!isStaff && <div className="query-selects">
             <Filter size={15} />
             <label>
-              Department
+              <span>Department</span>
               <select
     value={department}
     onChange={(event) => setDepartment(event.target.value)}
@@ -147,7 +152,7 @@ export function OpportunitiesPage() {
               </select>
             </label>
             <label>
-              Priority
+              <span>Priority</span>
               <select
     value={priority}
     onChange={(event) => setPriority(event.target.value)}
@@ -164,7 +169,8 @@ export function OpportunitiesPage() {
       </section>
 
       {assignError && <p role="alert">{assignError}</p>}
-      {filtered.length ? <section className={`opportunity-worklist${isEngineer ? " engineer-worklist" : ""}`}>
+      {priorityError && <p role="alert">{priorityError}</p>}
+      {filtered.length ? <section className={`opportunity-worklist${isEngineer ? " engineer-worklist" : ""}${isManager ? " can-set-priority" : ""}`}>
           <div className="worklist-heading">
             <span>Status</span>
             <span>Opportunity</span>
@@ -198,7 +204,37 @@ export function OpportunitiesPage() {
                 </strong>
                 <small>{isStaff ? item.department : item.submittedDate}</small>
               </span>
-              <PriorityBadge priority={item.priority} />
+              {isManager && item.status !== "Approved" && item.status !== "Rejected" ? <span
+                className="row-priority"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <select
+                  className={`priority-choice is-${shownPriority(item).toLowerCase().replaceAll(" ", "-")}`}
+                  aria-label={`Priority for ${item.title}`}
+                  value={shownPriority(item)}
+                  disabled={savingPriority === item.id}
+                  onChange={async (event) => {
+                    const next = event.target.value;
+                    if (next === "Not set" || next === shownPriority(item)) return;
+                    const previous = shownPriority(item);
+                    setPriorityOverrides((current) => ({ ...current, [item.id]: next }));
+                    setPriorityError("");
+                    setSavingPriority(item.id);
+                    try {
+                      await saveOpportunityPriority(currentUser.email, item.id, next);
+                    } catch (error) {
+                      setPriorityOverrides((current) => ({ ...current, [item.id]: previous }));
+                      setPriorityError(error.message);
+                    } finally {
+                      setSavingPriority("");
+                    }
+                  }}
+                >
+                  {shownPriority(item) === "Not set" && <option value="Not set">Not set</option>}
+                  {["High", "Medium", "Low"].map((level) => <option key={level}>{level}</option>)}
+                </select>
+              </span> : <PriorityBadge priority={item.priority} />}
               {isEngineer ? <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                 {item.assignee?.id === currentUser.id
                   ? <strong>Assigned to you</strong>

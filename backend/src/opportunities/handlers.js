@@ -1,8 +1,8 @@
 import { requestBenefitSuggestion } from '../benefits/suggest.js';
 import { normaliseAssessment } from '../benefits/review.js';
 import { lsbuContextVersion } from '../benefits/university.js';
-import { benefitReviewContext, deleteOpportunity, findOpportunities, findOpportunity, findOpportunityHistory, insertOpportunity, listBenefitReviews, saveAssessment, saveBenefitReview, saveDecision, saveReviewAssessment, updateStatedSavings } from './queries.js';
-import { readStatedSavings, validateAssessment, validateDecision, validateListQuery, validateOpportunityFilters, validateSubmission } from './validation.js';
+import { benefitReviewContext, deleteOpportunity, findOpportunities, findOpportunity, findOpportunityHistory, insertOpportunity, listBenefitReviews, saveAssessment, saveBenefitReview, saveDecision, saveReviewAssessment, updateOpportunityPriority, updateStatedSavings } from './queries.js';
+import { readStatedSavings, validateAssessment, validateDecision, validateListQuery, validateOpportunityFilters, validatePriorityChange, validateSubmission } from './validation.js';
 import { canReadOpportunity } from '../auth/permissions.js';
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -246,8 +246,55 @@ export function saveOpportunitySavings(pool) {
     if (Object.keys(fields).length) return invalidRequest(res, fields);
 
     const { id } = req.params;
-    const row = uuidPattern.test(id) ? await updateStatedSavings(pool, id, data) : undefined;
-    if (!row) return res.status(404).json({ code: 'NOT_FOUND', message: 'Opportunity not found.' });
+    const existing = uuidPattern.test(id) ? await findOpportunity(pool, id) : undefined;
+    if (!existing) return res.status(404).json({ code: 'NOT_FOUND', message: 'Opportunity not found.' });
+    if (existing.project_id) {
+      return res.status(409).json({
+        code: 'DELIVERY_STARTED',
+        message: 'Stated savings cannot be changed after the opportunity is in project delivery.'
+      });
+    }
+    const row = await updateStatedSavings(pool, id, data);
+    if (!row) {
+      const current = await findOpportunity(pool, id);
+      if (current?.project_id) {
+        return res.status(409).json({
+          code: 'DELIVERY_STARTED',
+          message: 'Stated savings cannot be changed after the opportunity is in project delivery.'
+        });
+      }
+      return res.status(404).json({ code: 'NOT_FOUND', message: 'Opportunity not found.' });
+    }
+    return res.json(opportunityResponse(row, row.submitter_name));
+  };
+}
+
+export function saveOpportunityPriority(pool) {
+  return async (req, res) => {
+    if (req.user.role !== 'manager') return forbidden(res);
+    const { data, fields } = validatePriorityChange(req.body);
+    if (Object.keys(fields).length) return invalidRequest(res, fields);
+
+    const { id } = req.params;
+    const existing = uuidPattern.test(id) ? await findOpportunity(pool, id) : undefined;
+    if (!existing) return res.status(404).json({ code: 'NOT_FOUND', message: 'Opportunity not found.' });
+    if (existing.status === 'approved' || existing.status === 'rejected') {
+      return res.status(409).json({
+        code: 'DECIDED',
+        message: 'Priority cannot be changed after the opportunity is approved or rejected.'
+      });
+    }
+    const row = await updateOpportunityPriority(pool, id, data.priority);
+    if (!row) {
+      const current = await findOpportunity(pool, id);
+      if (current?.status === 'approved' || current?.status === 'rejected') {
+        return res.status(409).json({
+          code: 'DECIDED',
+          message: 'Priority cannot be changed after the opportunity is approved or rejected.'
+        });
+      }
+      return res.status(404).json({ code: 'NOT_FOUND', message: 'Opportunity not found.' });
+    }
     return res.json(opportunityResponse(row, row.submitter_name));
   };
 }

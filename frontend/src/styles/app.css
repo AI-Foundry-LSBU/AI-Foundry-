@@ -4225,14 +4225,93 @@ button.project-progress {
   display: none;
 }
 
+.opportunity-query .query-selects label {
+  flex: 0 0 240px;
+  width: 240px;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.opportunity-query .query-selects label > span {
+  padding-left: 12px;
+  line-height: 1.2;
+}
+
 .opportunity-query .query-selects select {
-  min-width: 180px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 42px;
+  margin: 0;
+  padding: 0 36px 0 12px;
+  color: #23243a;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2323243a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  border: 1px solid #d5d6e6;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  appearance: none;
+}
+
+.opportunity-query .query-selects .button {
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+}
+
+@media (min-width: 901px) {
+  .opportunity-worklist.can-set-priority .worklist-heading,
+  .opportunity-worklist.can-set-priority .opportunity-row {
+    grid-template-columns: 128px minmax(180px, 1.6fr) minmax(120px, .7fr) 148px 72px;
+  }
+}
+
+.row-priority {
+  min-width: 0;
+}
+
+.priority-choice {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 28px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2323243a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 14px 14px;
+  cursor: pointer;
+}
+
+.priority-choice.is-high { color: #a63855; background-color: #fde5ea; }
+.priority-choice.is-medium { color: #90621c; background-color: #fff0cc; }
+.priority-choice.is-low { color: #446781; background-color: #e4eff8; }
+.priority-choice.is-not-set { color: #6e7690; background-color: #eceef5; }
+
+@media (max-width: 900px) {
+  .opportunity-row > .row-priority { display: none; }
 }
 
 @media (max-width: 768px) {
   .opportunity-query .query-selects {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .opportunity-query .query-selects label,
+  .opportunity-query .query-selects .button {
+    flex-basis: auto;
+    width: 100%;
   }
 
   .opportunity-query .query-selects select {
