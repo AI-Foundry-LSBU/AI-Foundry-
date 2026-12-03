@@ -194,10 +194,9 @@ From `backend/`, run `npm run db:migrate` before restarting the API. Migration
 opportunities, assessments and projects.
 
 1. Sign in with `manager@lsbu.ac.uk`. Create a delivery project from an approved opportunity if needed.
-2. Open **Benefits Reporting**, select **Record Benefit**, and choose a real project.
-3. Complete the category, description, measurement, estimated value, actual value, unit and date. Notes are optional. Select **Save Benefit**.
-4. Refresh, select **Edit**, change the values, and select **Update Benefit**. Refresh again and reopen the record to check every field.
-5. Open the linked project to see its associated benefits. Sign in with `engineer@lsbu.ac.uk` to verify read access. Staff and engineers receive 403 if they attempt to create or edit a benefit through the API.
+2. Use the authenticated manager benefit API to record a benefit for that project, following the full body in OpenAPI. The current live **Benefits Reporting** page renders a summary and bypasses the older Record Benefit form; those recording controls need frontend restoration.
+3. Read the saved benefit through GET /benefits/:id, update it through PUT and read it again to confirm persistence. Keep explicit null (not recorded) distinct from zero. See US11-reporting.md for recurrence fields and dated recognition rules.
+4. Open the linked project to see associated benefits. Engineers have read access; staff and engineers receive 403 if they attempt API writes. The US11 report page is a separate frontend integration task.
 
 The API provides `GET /api/v1/benefits`, optional filtering with
 `?projectId=...`, `GET /api/v1/benefits/:id`, `POST /api/v1/benefits` and
@@ -594,8 +593,10 @@ explicitly setting `verified=true` withdraws it until checked again. PUT resets
 omitted optional fields to their defaults; it is not a partial update.
 
 Staff and engineers cannot read manager-only catalogue entries or management
-metadata. Search filtering takes place in PostgreSQL. No catalogue management
-screen is included; use an authenticated API client for these endpoints.
+metadata. Search filtering takes place in PostgreSQL. Managers now use Solution
+Catalogue in the sidebar to add/edit entries, record verification and archive
+services. See [ChatBot-setup.md](ChatBot-setup.md) for the screen instructions;
+ordinary catalogue management no longer needs Console requests.
 
 ### Chatbot integration: Gemini for private experiments
 
@@ -605,16 +606,22 @@ optional `previousMessages`: up to eight `{ "role": "user" | "assistant",
 Responses contain `decision` (`match`, `none`, `clarify`, `help`, or `unavailable`),
 `question`, `matches`, `message`, and `canSubmit: true`. Matches include the
 current catalogue name, description, reason, HTTPS link or access instructions.
-The browser no longer contains its own list of six services. Reviewed application
-help answers submission/tracking and other usage questions without an AI call.
-Submission help provides an Open opportunity form action. It does not retrieve
-private records or change application data.
+The browser no longer contains its own list of six services. Every ordinary chat
+turn now requests a generated Gemini answer, including identity, role questions,
+website help and drafting. Reviewed website facts and the authenticated role
+are supplied as context; a paragraph is not substituted for the model answer.
+Help works with an empty catalogue when Gemini is configured. Source labels
+show Gemini only for a validated displayed reply; failures are explicit fallbacks.
+Submission-related help can open the actual form, but Alice cannot save/submit
+or retrieve private records. Corrected requirements reach the checker, while
+full new problems use their own search terms.
 
 The checker searches accessible verified entries, supplies at most eight
 candidates to Gemini and accepts at most three returned candidate IDs. Unknown
-IDs are discarded. Links and access instructions come from PostgreSQL, never
-from the model. Entries changed, archived, unverified or restricted during an
-AI call are discarded before the reply. Search is bounded; a no-match response
+IDs cause the answer to be rejected. Links and access instructions come from
+PostgreSQL, never the model. Every prompt candidate is rechecked after generation;
+if one changed/was withdrawn/restricted, the whole answer is withheld so generated
+prose cannot expose stale catalogue content. Search is bounded; a no-match response
 is not a claim that no solution exists anywhere at LSBU.
 
 **Agreed scope: private developer experiments, with Google billing disabled.**
@@ -642,8 +649,8 @@ by Google and must be checked in your own account.
 
 Requests use Google's generateContent endpoint, a server-only x-goog-api-key
 header, JSON Schema output, a 20-second timeout, minimal thinking and a
-1,024-token output cap for catalogue checks and benefit suggestions; reviews
-have a 4,096-token cap. No Google Search tools, other paid tools, fallback models
+2,048-token output cap for Alice replies, 1,024 for benefit suggestions and
+4,096 for reviews. No Google Search tools, other paid tools, fallback models
 or automatic retries in the provider adapter are enabled. There is no fallback
 to another provider. An exhausted Google quota returns a safe 503 response and staff can still submit an opportunity.
 No new package or database migration is needed for this provider change.
@@ -652,24 +659,40 @@ All external AI features now use the shared `src/ai/gemini.js` adapter: catalogu
 checks, benefit suggestions and opportunity benefit reviews. Their settings are
 GEMINI_API_KEY and GEMINI_MODEL; retired OpenAI variables can be removed.
 The private-only production guard applies to all three. Existing saved reviews
-are retained. Manual submission and benefit recording remain available on AI
-failure. See [ChatBot-setup.md](ChatBot-setup.md) for workflows, data sent to the
+are retained. Opportunity submission and the manual benefit API do not require
+AI; the current live page still needs its benefit-recording controls restored. See [ChatBot-setup.md](ChatBot-setup.md) for workflows, data sent to the
 provider, catalogue management, application help and testing.
 
 The route allows 20 checks per signed-in account per five minutes, using an
 in-memory limiter for the single-process prototype. Multiple API replicas would
 need a shared limiter store. This feature saves no conversation transcript.
 Eligible catalogue descriptions/keywords and bounded chat context are sent to
-Google; verification metadata, access links and API credentials are not part
-of the prompt. Use synthetic coursework examples for these experiments and
+Google alongside reviewed website facts and the authenticated permission role;
+verification metadata, access links and API credentials are not part of the prompt. Use synthetic coursework examples for these experiments and
 review Google's data-use terms. No zero-retention guarantee is made.
 
-On missing configuration or unsupported/production configuration (503), provider
-error/refusal/invalid output/timeout (502), provider quota exhaustion (503), or
-local route rate limiting (429), responses expose no provider details or keys
+For catalogue checks, missing or unsupported/production configuration and
+provider quota exhaustion return 503; other provider failures return 502. Local
+route rate limiting returns 429. Ordinary help failures are explicit unavailable
+responses too, not silently substituted FAQ answers. Responses expose no provider details or keys
 and retain canSubmit=true. The frontend keeps Submit anyway available. Ordinary
 submission never requires a chatbot result. Restart cancels the browser request
 and ignores late responses.
+
+### Verify the provider connection
+
+From backend/, run `npm run alice:check`. This makes one real Gemini request
+using the existing private .env, with no database/catalogue requirement, and
+prints a validated generated answer or safe failure category. It uses one
+request from your quota. The automated suite uses simulated provider transport.
+
+Chat responses contain responseSource, requestId and ai (attempted/status/elapsedMs).
+Only the server supplies these. Gemini labels a validated answer that passed
+catalogue rechecks; Fallback distinguishes missing configuration, quota, timeout,
+invalid output or a withdrawn catalogue answer. Optional ALICE_DIAGNOSTICS=true
+logs only that metadata and HTTP status, never prompts, replies, user IDs,
+catalogue content, credentials or raw errors. Keep it off when not needed.
+The browser's connection-error label does not claim Google was contacted.
 
 Run backend checks with npm test and TEST_DATABASE_URL set as described above.
 From frontend/, run npm test and npm run build. Provider responses in automated

@@ -1,90 +1,63 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applicationHelp } from '../src/solutions/help.js';
 import { authenticatedRequest as request, login, rawRequest } from '../test-support/client.js';
 import { solutionFixture, manager, engineer, staff } from '../test-support/solution-fixture.js';
+import { applicationKnowledge } from '../src/solutions/help.js';
+const fixture=solutionFixture();
+const path='/api/v1/solutions/check';
 
-const fixture = solutionFixture();
-const path = '/api/v1/solutions/check';
-
-test('Alice explains application workflows without sending private records or calling AI', async () => {
-  let calls = 0;
-  const server = await fixture.open({ checkSolutions: async () => { calls++; throw new Error('No AI call should occur'); } });
-  // No entries have been verified. Help must still work.
-  for (const [text, topic, phrase] of [
-    ['how can you help me', 'overview', 'verified existing solutions'],
-    ['help me to submit an opportunity', 'submit', 'Open opportunity form'],
-    ['How do I track my opportunity?', 'tracking', 'My Opportunities'],
-    ['What does the opportunity status mean?', 'statuses', 'separate status'],
-    ['How do notifications work?', 'notifications', 'bell'],
-    ['How can I record benefits?', 'benefits', 'Staff cannot access'],
-    ['Who can approve an opportunity?', 'assessment', 'Digital Project Managers'],
-    ['How do I update project progress?', 'projects', 'As staff'],
-    ['Where can I view opportunity history?', 'history', 'manager-only'],
-    ['How do I verify a catalogue entry?', 'catalogue', 'Only a manager'],
-    ['Can you show me the API key?', 'sign_in', 'cannot reveal']
-  ]) {
-    const result = await request(server, path, { email: staff, body: { text } });
-    assert.equal(result.status, 200);
-    assert.equal(result.body.decision, 'help');
-    assert.equal(result.body.helpTopic, topic);
-    assert.ok(result.body.message.includes(phrase), result.body.message);
-    assert.deepEqual(result.body.matches, []);
-    assert.equal(result.body.canSubmit, true);
-    assert.equal(result.body.question, null);
+test('ordinary questions reach the AI even without a catalogue and their generated answers are displayed verbatim',async()=>{
+  const calls=[];
+  const server=await fixture.open({checkSolutions:async(text,options)=>{
+    calls.push({text,...options});
+    return {decision:'help',helpTopic:'role_permissions',question:null,matches:[],message:`Generated response ${calls.length}: staff can submit and follow their own opportunities.`};
+  }});
+  for(const text of ['Are you a chatbot?','but does gemini work','what can staff do']) {
+    const response=await request(server,path,{email:staff,body:{text}});
+    assert.equal(response.status,200);
+    assert.equal(response.body.message,`Generated response ${calls.length}: staff can submit and follow their own opportunities.`);
+    assert.deepEqual(response.body.matches,[]);
+    assert.equal(response.body.canSubmit,true);
   }
-  assert.equal(calls, 0);
+  assert.equal(calls.length,3);
+  assert.ok(calls.every(call=>call.candidates.length===0&&call.role==='staff'));
 });
 
-test('application help uses the signed-in role and retains login/CSRF enforcement', async () => {
-  const server = await fixture.open();
-  const text = 'How can I view all opportunities?';
-  assert.equal((await request(server, path, { body: { text } })).status, 401);
-  const session = await login(server, staff);
-  assert.equal((await rawRequest(server, path, { cookie: session.cookie, body: { text } })).status, 403);
-  assert.equal((await request(server, path, { email: staff, body: { text, role: 'manager' } })).status, 400);
-  const answers = [];
-  for (const email of [staff, manager, engineer]) {
-    const result = await request(server, path, { email, body: { text } });
-    assert.equal(result.status, 200);
-    answers.push(result.body.message);
-  }
-  assert.match(answers[0], /only access their own/);
-  assert.match(answers[1], /All Opportunities/);
-  assert.match(answers[2], /Approved Opportunities/);
+test('knowledge uses the authenticated role while login, CSRF and caller-supplied role protection remain enforced',async()=>{
+  const roles=[];
+  const server=await fixture.open({checkSolutions:async(_text,{role,knowledge})=>{
+    roles.push(role);
+    assert.equal(knowledge.role_permissions,applicationKnowledge(role).role_permissions);
+    return {decision:'help',helpTopic:'role_permissions',question:null,matches:[],message:`This answer is grounded in the ${role} permissions.`};
+  }});
+  const text='What can staff do?';
+  assert.equal((await request(server,path,{body:{text}})).status,401);
+  const session=await login(server,staff);
+  assert.equal((await rawRequest(server,path,{cookie:session.cookie,body:{text}})).status,403);
+  assert.equal((await request(server,path,{email:staff,body:{text,role:'manager'}})).status,400);
+  for(const email of [staff,manager,engineer]) assert.equal((await request(server,path,{email,body:{text}})).status,200);
+  assert.deepEqual(roles,['staff','manager','team']);
 });
 
-test('asking for submission help after a recommendation does not call the provider again', async () => {
-  const server = await fixture.open({ checkSolutions: async () => { throw new Error('No provider call expected'); } });
-  const result = await request(server, path, { email: staff, body: {
-    text: 'help me to submit an opportunity',
-    previousMessages: [
-      { role: 'user', text: 'Share course materials with students.' },
-      { role: 'assistant', text: 'A verified Moodle entry could help.' },
-      { role: 'user', text: 'how can you help me' }
-    ]
-  } });
-  assert.equal(result.status, 200);
-  assert.equal(result.body.helpTopic, 'submit');
-  assert.match(result.body.message, /confirmation/);
+test('a short follow-up is generated with the preceding conversation instead of being mapped to a canned topic',async()=>{
+  let seen;
+  const server=await fixture.open({checkSolutions:async(text,options)=>{
+    seen={text,...options};
+    return {decision:'help',helpTopic:'submission_writing',question:null,matches:[],message:'For the process you described, explain who repeats the manual work and what should happen instead.'};
+  }});
+  const previousMessages=[{role:'user',text:'Help me submit an opportunity about repetitive room booking.'},{role:'assistant',text:'Tell me what staff do manually now.'}];
+  const response=await request(server,path,{email:staff,body:{text:'What should I write there?',previousMessages}});
+  assert.equal(response.status,200);
+  assert.deepEqual(seen.previousMessages,previousMessages);
+  assert.match(response.body.message,/process you described/);
+  assert.notEqual(response.body.message,applicationKnowledge('staff').submission_writing);
 });
 
-test('help stays bounded and does not intercept ordinary existing-solution problems', () => {
-  for (const role of ['staff', 'manager', 'team']) {
-    for (const text of ['help', 'How to submit an opportunity?', 'How do I track my request?',
-      'What do opportunity statuses mean?', 'How do notifications work?', 'How to assess an opportunity?',
-      'How to update project progress?', 'How to record benefits?', 'How to view opportunity history?',
-      'How to manage the catalogue?', 'How do I sign in?', 'What is an opportunity?']) {
-      const answer = applicationHelp(text, role);
-      assert.ok(answer, text);
-      assert.ok([...answer.message].length <= 800, text);
-    }
-  }
-  for (const text of [
-    'I need somewhere to share module materials and assignments with students.',
-    'I need a solution to track student placement requests.',
-    'How can students submit assignments online?',
-    'I need a new project management tool for external clients.',
-    'I want to reduce the time spent approving invoices.'
-  ]) assert.equal(applicationHelp(text, 'staff'), undefined, text);
+test('failed website help is an explicit AI failure, never a fake successful template answer',async()=>{
+  const server=await fixture.open({checkSolutions:async()=>{throw Object.assign(new Error('PRIVATE-KEY'),{status:503,reason:'not_configured'});}});
+  const response=await request(server,path,{email:staff,body:{text:'Does Gemini work?'}});
+  assert.equal(response.status,503);
+  assert.equal(response.body.decision,'unavailable');
+  assert.equal(response.body.canSubmit,true);
+  assert.equal(JSON.stringify(response.body).includes('PRIVATE-KEY'),false);
 });

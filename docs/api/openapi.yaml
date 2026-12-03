@@ -87,28 +87,38 @@ paths:
       operationId: checkExistingSolutions
       summary: Explain AI Foundry usage or check verified catalogue candidates (US10)
       description: |
-        Recognised AI Foundry usage questions return decision=help and a helpTopic
-        from reviewed server instructions, adapted to the signed-in role. These
-        answers need no verified catalogue entries, API key or provider call.
-        They explain the workflow without retrieving personal records or changing data.
-        helpTopic=submit lets the frontend show an Open opportunity form action.
-        Other messages use server-side Gemini for private developer experiments. Search retrieves up to
-        eight active, verified candidates available to the caller; if no terms
-        match, up to eight available entries form a bounded semantic fallback.
-        When no accessible verified entries exist, returns none without calling AI.
-        This is a bounded search, not proof that no university-wide solution exists.
-        AI selects at most three candidate IDs or asks one relevant follow-up question.
-        IDs are validated again on the server; names, descriptions, links and access
-        instructions come from current catalogue records, not model output.
-        Withdrawn, restricted or changed candidates are discarded before responding.
-        Never sends private verification metadata or API keys in the prompt.
+        Every valid conversational turn requests a generated Gemini reply,
+        including website help, identity, role questions and empty catalogues.
+        There is no keyword-to-answer routing or replacement by a help paragraph.
+        Reviewed website facts, the server-authenticated role and up to eight
+        conversation turns ground the answer. helpTopic identifies grounding/action
+        context; message contains the newly generated answer (up to 800 characters).
+        The assistant cannot retrieve private records or change application data.
+        Submit-related topics allow an Open opportunity form action.
+        Catalogue retrieval selects up to eight active, verified accessible records.
+        Full new problems use their own terms; short refinements retain recent user
+        context. Up to three candidate IDs may become cards. All names/descriptions,
+        links and access instructions come from current database records, not AI.
+        Generated text cannot contain URLs or HTML. Unknown candidate IDs and their
+        associated prose are discarded. Every prompt candidate is rechecked after
+        generation; if any changed/was withdrawn/restricted, the whole answer is
+        withheld to prevent stale prose exposing withdrawn catalogue information.
+        No-match is a bounded catalogue result, not a university-wide search claim.
+        Provider failures return unavailable instead of a pretend successful help
+        template. Credentials and private verification metadata are never prompted.
+        responseSource=gemini is set by the server only for a validated answer that
+        survives catalogue rechecks. Otherwise responseSource=fallback. ai.attempted/status
+        distinguish preflight configuration, provider failure, limits and withheld
+        answers. requestId correlates optional safe ALICE_DIAGNOSTICS logs; no
+        prompts, user IDs, catalogue content or keys are logged. This describes
+        this request, never a global health monitor or a future availability promise.
         Limited to 20 checks per signed-in account per five minutes per API process.
         Uses a Google Free-tier project without linked billing; the server cannot
         verify the Google billing tier. This private adapter is disabled in production.
         Google terms require a separate paid-services decision for UK user-facing deployment.
         Only gemini-3.5-flash-lite and gemini-3.1-flash-lite are accepted. No paid
         fallback, OpenAI fallback, automatic retry or external search tool is enabled.
-        Timeout is 20 seconds; output cap is 1024 tokens. No-match, provider failure and rate limiting never
+        Timeout is 20 seconds; Alice's output cap is 2048 tokens. No-match, provider failure and rate limiting never
         prevent POST /opportunities; canSubmit is always true in check results.
         Previous messages are bounded client context, not a server-persisted transcript.
       security:
@@ -140,6 +150,9 @@ paths:
                 matches: []
                 canSubmit: true
                 message: Is this a staff meeting room or a student study room?
+                responseSource: gemini
+                requestId: 0b2f3314-828d-4f7d-b495-d5f86ac82391
+                ai: {attempted: true, status: answered, elapsedMs: 820}
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -1437,15 +1450,15 @@ components:
           maxLength: 240
     SolutionCheckResult:
       type: object
-      required: [decision, question, matches, canSubmit, message]
+      required: [decision, question, matches, canSubmit, message, responseSource, requestId, ai]
       properties:
         decision:
           type: string
           enum: [match, none, clarify, help, unavailable]
         helpTopic:
           type: string
-          description: Present only for reviewed application-help responses.
-          enum: [overview, opportunity, submit, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in]
+          description: Present for generated help responses. Identifies the reviewed grounding topic; message is generated for the question, not copied from that topic.
+          enum: [identity, role_permissions, roles, capabilities, opportunity, submit, submit_for_me, submission_writing, tracking, statuses, notifications, assessment, projects, benefits, history, catalogue, sign_in, service_status, scope]
         question:
           type: string
           nullable: true
@@ -1460,6 +1473,33 @@ components:
           enum: [true]
         message:
           type: string
+          maxLength: 800
+          description: Generated plain-text answer grounded in supplied facts, or an explicit fallback. Never contains access URLs; these come from catalogue cards.
+        responseSource:
+          type: string
+          enum: [gemini, fallback]
+          description: Server verified. Gemini means a validated provider reply was displayed; fallback means it was unavailable or withheld.
+        requestId:
+          type: string
+          format: uuid
+          description: Per-request correlation ID, not an account or session identifier.
+        ai:
+          $ref: '#/components/schemas/AliceDiagnostics'
+    AliceDiagnostics:
+      type: object
+      additionalProperties: false
+      required: [attempted, status, elapsedMs]
+      properties:
+        attempted:
+          type: boolean
+          description: Whether a provider request was attempted. False for missing configuration, disabled/unsupported models, invalid inputs and local rate limits.
+        status:
+          type: string
+          enum: [answered, not_configured, disabled, unsupported_model, quota, timeout, network, provider_error, invalid_response, catalogue_changed, rate_limited, request_rejected, backend_error]
+        elapsedMs:
+          type: integer
+          minimum: 0
+          description: Elapsed server handling time, including catalogue work; not provider-only latency.
     SolutionCheckFailure:
       allOf:
         - $ref: '#/components/schemas/SolutionCheckResult'
