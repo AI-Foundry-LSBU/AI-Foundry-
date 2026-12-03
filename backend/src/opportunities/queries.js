@@ -28,6 +28,17 @@ export async function insertOpportunity(pool, userId, data) {
   return rows[0];
 }
 
+export async function updateOpportunityPriority(pool, id, priority) {
+  const { rowCount } = await pool.query(
+    `UPDATE opportunities
+     SET priority = $2, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND status NOT IN ('approved', 'rejected')`,
+    [id, priority]
+  );
+  if (rowCount !== 1) return undefined;
+  return findOpportunity(pool, id);
+}
+
 export async function updateStatedSavings(pool, id, data) {
   const { rowCount } = await pool.query(
     `UPDATE opportunities
@@ -35,7 +46,8 @@ export async function updateStatedSavings(pool, id, data) {
          stated_cases_per_month = $3,
          stated_savings_per_year = $4,
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1`,
+     WHERE id = $1
+       AND NOT EXISTS (SELECT 1 FROM projects WHERE opportunity_id = $1)`,
     [id, data.hoursPerMonth, data.casesPerMonth, data.savingsPerYear]
   );
   if (rowCount !== 1) return undefined;
@@ -140,7 +152,7 @@ export async function saveAssessment(pool, id, managerId, data) {
        SELECT id, status FROM opportunities WHERE id = $1 FOR UPDATE
      ), updated AS (
        UPDATE opportunities o
-       SET priority = $3, category = $4,
+       SET priority = CASE WHEN o.status IN ('approved', 'rejected') THEN o.priority ELSE $3 END, category = $4,
            status = CASE WHEN o.status = 'submitted' THEN 'in_assessment' ELSE o.status END,
            updated_at = CURRENT_TIMESTAMP
        FROM previous WHERE o.id = previous.id

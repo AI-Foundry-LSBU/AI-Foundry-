@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const benefitCategoryLabels = {
   efficiency: "Efficiency",
@@ -155,11 +155,22 @@ function allowedAmount(value) {
   return typeof value === "number" && (value === 0 || value >= 1);
 }
 
-function StatedSavingsForm({ onSave }) {
-  const [values, setValues] = useState({
-    hoursPerMonth: "",
-    savingsPerYear: ""
-  });
+function amountText(value) {
+  const number = typeof value === "string" ? Number(value) : value;
+  return allowedAmount(number) ? String(number) : "";
+}
+
+function StatedSavingsForm({ stated, onSave }) {
+  const [values, setValues] = useState(() => ({
+    hoursPerMonth: amountText(stated?.hoursPerMonth),
+    savingsPerYear: amountText(stated?.savingsPerYear)
+  }));
+  useEffect(() => {
+    setValues({
+      hoursPerMonth: amountText(stated?.hoursPerMonth),
+      savingsPerYear: amountText(stated?.savingsPerYear)
+    });
+  }, [stated?.hoursPerMonth, stated?.savingsPerYear]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const fields = [
@@ -186,7 +197,10 @@ function StatedSavingsForm({ onSave }) {
     setSaving(true);
     try {
       await onSave(payload);
-      setValues({ hoursPerMonth: "", savingsPerYear: "" });
+      setValues({
+        hoursPerMonth: amountText(payload.hoursPerMonth),
+        savingsPerYear: amountText(payload.savingsPerYear)
+      });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -236,7 +250,6 @@ export function BenefitCharts({ benefits, review, statedSavings, onSaveStated })
   if (worth && !rows.length) return <p className="benefit-note">No potential benefit was described clearly enough to chart.</p>;
   const entered = statedBenefitItems(statedSavings);
   const amounts = entered.length ? savingRows(entered, worth, false) : savingRows(source, worth, !onSaveStated);
-  const stated = amounts.some((row) => row.detail !== "None" && row.detail !== "Not stated");
 
   return <div className="benefit-chart-list">
     <section className="benefit-chart-panel">
@@ -277,13 +290,10 @@ export function BenefitCharts({ benefits, review, statedSavings, onSaveStated })
             : "No time or money would be saved."
           : onSaveStated
             ? "Enter 0, or at least 1, for hours and for money."
-            : stated
-              ? "These are the amounts entered for this opportunity."
-              : "No hours or money were entered."}
+            : "These amounts cannot be changed after the opportunity moves to project delivery."}
       </p>
-      {worth && onSaveStated && <StatedSavingsForm onSave={onSaveStated} />}
+      {worth && onSaveStated && <StatedSavingsForm stated={statedSavings} onSave={onSaveStated} />}
       {amounts.length > 0 && <SavingBars rows={amounts} />}
     </section>
-    <p className="benefit-note">The line uses estimates from 1 to 5. The bars use only numbers stated in the opportunity.</p>
   </div>;
 }

@@ -137,6 +137,15 @@ export function submitOpportunity(email, data) {
   });
 }
 
+export async function saveOpportunityPriority(email, id, priority) {
+  const data = await request(email, `/opportunities/${encodeURIComponent(id)}/priority`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ priority: priority.toLowerCase() }),
+  });
+  return toOpportunity(data);
+}
+
 export async function saveOpportunityAssessment(email, id, { category, priority, ...details }) {
   const data = await request(email, `/opportunities/${encodeURIComponent(id)}/assessment`, {
     method: "PUT",

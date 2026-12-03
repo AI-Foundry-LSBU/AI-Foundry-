@@ -124,6 +124,16 @@ export function validateOpportunityFilters(query) {
 
 const assessmentScores = ['strategicAlignment', 'benefitPotential', 'complexity', 'resourceRequirements', 'speedToValue'];
 
+export function validatePriorityChange(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { fields: { body: 'Send a JSON object.' } };
+  }
+  const fields = {};
+  if (Object.keys(input).some((key) => key !== 'priority')) fields.body = 'Only priority may be supplied.';
+  validateChoice(input.priority, 'priority', priorities, fields, true);
+  return { data: { priority: input.priority }, fields };
+}
+
 export function validateAssessment(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { fields: { body: 'Send a JSON object.' } };

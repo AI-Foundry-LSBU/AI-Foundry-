@@ -8,7 +8,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { categories } from "../data/options";
-import { deleteOpportunity, getOpportunity, getOpportunityDisplayStatus, getOpportunityHistory, saveOpportunityAssessment, saveOpportunityDecision, saveStatedSavings } from "../data/opportunitiesApi";
+import { deleteOpportunity, getOpportunity, getOpportunityDisplayStatus, getOpportunityHistory, saveOpportunityAssessment, saveOpportunityDecision, saveOpportunityPriority, saveStatedSavings } from "../data/opportunitiesApi";
 import { useOpportunities } from "../data/useOpportunities";
 import { claimDeliveryProject, createDeliveryProject, deliveryStatuses, engineerDeliveryStatuses, updateDeliveryProject } from "../data/projectsApi";
 import { BenefitCharts } from "../components/BenefitCharts";
@@ -105,6 +105,8 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
   const [notes, setNotes] = useState(isLive ? opportunity.assessment?.notes ?? "" : "");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [prioritySaving, setPrioritySaving] = useState(false);
+  const [priorityError, setPriorityError] = useState("");
   const [assessmentComments, setAssessmentComments] = useState(opportunity?.assessmentComments ?? {});
   const [decisionReason, setDecisionReason] = useState(
     opportunity?.decisionReason ?? ""
@@ -146,6 +148,7 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
   const canDecide = !isLive || opportunity.status === "Under Review";
   const decisionMade = opportunity.status === "Approved" || opportunity.status === "Rejected";
   const assessmentLocked = isLive && opportunity.status === "Approved";
+  const priorityLocked = isLive && (opportunity.status === "Approved" || opportunity.status === "Rejected");
   const managerCanChangeProgress = isManager && !decisionMade;
   const engineerCanChangeProgress = isEngineer && assignedToMe;
   const assignmentLabel = assignedToMe ? "Assigned to you" : opportunity.assignee ? `Assigned to ${opportunity.assignee.name}` : "Not assigned";
@@ -464,7 +467,7 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
       {isLive && isManager && <BenefitReview
         review={opportunity.benefitReview}
         statedSavings={opportunity.statedSavings}
-        onSaveStated={async (stated) => {
+        onSaveStated={projectId ? undefined : async (stated) => {
           const saved = await saveStatedSavings(currentUser.email, opportunity.id, stated);
           setSavedOpportunity(saved);
         }}
@@ -475,7 +478,6 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
             <div className="card-header">
               <div>
                 <h2>History</h2>
-                <p>Status changes and decisions, oldest first. Previous entries cannot be edited.</p>
               </div>
             </div>
             {history.loading && <p role="status">Loading history…</p>}
@@ -601,8 +603,11 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
             <Field label="Priority">
               <select
     value={priority}
-    disabled={saving || assessmentLocked}
-    onChange={(event) => setPriority(event.target.value)}
+    disabled={saving || prioritySaving || priorityLocked}
+    onChange={(event) => {
+      setPriority(event.target.value);
+      setPriorityError("");
+    }}
   >
                 <option value="Not set">Select priority</option>
                 <option>High</option>
@@ -610,6 +615,29 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
                 <option>Low</option>
               </select>
             </Field>
+            {priorityError && <div role="alert" className="assessment-note">{priorityError}</div>}
+            {isLive && !priorityLocked && <div className="assessment-actions">
+              <Button variant="secondary" onClick={async () => {
+                if (priority === "Not set") {
+                  setPriorityError("Select a priority.");
+                  return;
+                }
+                setPrioritySaving(true);
+                setPriorityError("");
+                try {
+                  const saved = await saveOpportunityPriority(currentUser.email, opportunity.id, priority);
+                  setSavedOpportunity(saved);
+                  setPriority(saved.priority);
+                  setMessage("Priority saved.");
+                } catch (error) {
+                  setPriorityError(error.message);
+                } finally {
+                  setPrioritySaving(false);
+                }
+              }} disabled={prioritySaving}>
+                {prioritySaving ? "Saving…" : "Save priority"}
+              </Button>
+            </div>}
             {isLive && <Field label="Assessment notes" helper="Optional.">
               <textarea rows={4} value={notes} maxLength={2000} disabled={saving || assessmentLocked} onChange={(event) => setNotes(event.target.value)} />
             </Field>}
