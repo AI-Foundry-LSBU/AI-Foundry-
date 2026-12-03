@@ -1173,7 +1173,8 @@ td { padding: 14px; font-size: 14px; }
 
 .sidebar.nav-rail { color: #f7f2fb; background: #23243a; border-right: 0; }
 .rail-brand { border-bottom-color: rgba(255,255,255,.16); }
-.rail-mark { color: #23243a; background: #f5a9cb; border: 0; box-shadow: none; }
+.rail-mark { color: #23243a; background: transparent; border: 0; box-shadow: none; }
+.rail-mark img { width: 100%; height: 100%; display: block; border-radius: 12px; }
 .rail-mark::after { background: #7998f2; border-color: #23243a; }
 .rail-context { color: #c7b5fa; }
 .nav-rail .nav-item { color: #ddd8ed; }
@@ -2466,10 +2467,12 @@ button.project-progress {
   height: 42px;
   display: grid;
   place-items: center;
-  background: var(--coral);
+  background: transparent;
   border-radius: 12px;
-  box-shadow: 0 8px 16px -10px rgba(244, 132, 107, 0.95);
+  box-shadow: none;
 }
+
+.bubble-mark img { width: 100%; height: 100%; display: block; border-radius: 12px; }
 
 .bubble-mark::after {
   content: "";
@@ -2577,7 +2580,7 @@ button.project-progress {
 
 .bubble-note span { min-width: 0; }
 
-.bubble-note svg { width: 18px; height: 18px; flex: none; }
+.bubble-note svg, .bubble-note img { width: 22px; height: 22px; flex: none; border-radius: 6px; }
 
 .bubble-right {
   display: flex;
