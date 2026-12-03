@@ -4238,3 +4238,22 @@ button.project-progress {
     max-width: none;
   }
 }
+
+.solution-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.solution-message > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.solution-response-source {
+  display: block;
+  margin-top: 0.5rem;
+  color: #656881;
+  font-size: 0.75rem;
+}

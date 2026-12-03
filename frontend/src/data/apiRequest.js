@@ -24,7 +24,8 @@ export async function requestApi(path, options = {}, unavailableMessage = 'The s
       window.dispatchEvent(new Event('ai-foundry:session-ended'));
     }
     const message = response.status >= 500 ? unavailableMessage : data?.message ?? unavailableMessage;
-    throw Object.assign(new Error(message), { status: response.status, fields: data?.fields });
+    throw Object.assign(new Error(message), { status: response.status, fields: data?.fields,
+      responseSource: data?.responseSource, ai: data?.ai, requestId: data?.requestId });
   }
   if (data.csrfToken) csrfToken = data.csrfToken;
   return data;
