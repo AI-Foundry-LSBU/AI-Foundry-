@@ -89,16 +89,19 @@ test('quota makes one call without retries, model switching or OpenAI fallback',
   assert.match(urls[0],/models\/gemini-3.5-flash-lite:generateContent$/);
 });
 
-test('unsupported models and production configuration are rejected before a network request',async()=>{
+test('unsupported models are rejected before a network request, and production uses the supplied Gemini key',async()=>{
   let calls=0;
   const fetchImpl=async()=>{calls++;return completion(answer);};
   for(const model of ['gemini-unknown','gpt-4o-mini','https://evil.example/model']) {
     await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',model,fetchImpl}),e=>e.reason==='unsupported_model');
   }
-  const old=process.env.NODE_ENV;
-  try {process.env.NODE_ENV='production';await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',fetchImpl}),e=>e.reason==='private_only');}
-  finally {if(old===undefined) delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}
   assert.equal(calls,0);
+  const old=process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV='production';
+    assert.equal((await requestSolutionCheck('Hi',{candidates,apiKey:'test-key',fetchImpl})).decision,'match');
+  } finally {if(old===undefined) delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}
+  assert.equal(calls,1);
 });
 
 test('an OpenAI key is not used when Gemini is unconfigured',async()=>{

@@ -1,5 +1,4 @@
-// One provider configuration for every AI feature. This setup is limited to
-// private developer experiments using a Free-tier project without linked billing.
+// One provider configuration for every AI feature. A request needs GEMINI_API_KEY.
 const models = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
 function failure(status, reason) {
@@ -11,7 +10,6 @@ export async function requestGeminiJson({ instructions, input, schema, maxOutput
   model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   fetchImpl = fetch
 } = {}) {
-  if (process.env.NODE_ENV === 'production') throw failure(503, 'private_only');
   if (typeof apiKey !== 'string' || !apiKey.trim()) throw failure(503, 'not_configured');
   if (!models.has(model)) throw failure(503, 'unsupported_model');
 
