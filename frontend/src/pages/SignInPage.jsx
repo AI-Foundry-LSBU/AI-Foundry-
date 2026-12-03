@@ -74,7 +74,6 @@ export function SignInPage() {
               <div className="bubble-step"><span className="bubble-num n4">04</span>Measure</div>
             </div>
             <div className="bubble-note">
-              <FoundryIcon />
               <span>From the first opportunity to a delivered benefit</span>
             </div>
           </div>
