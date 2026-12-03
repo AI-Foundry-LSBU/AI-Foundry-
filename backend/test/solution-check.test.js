@@ -32,7 +32,7 @@ test('Gemini writes a grounded answer using server role, knowledge and conversat
   assert.equal(seen.url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
   assert.equal(seen.init.headers['x-goog-api-key'],'unit-test-private-key');
   assert.equal(seen.url.includes('unit-test-private-key'),false);
-  assert.equal(seen.body.generationConfig.maxOutputTokens,2048);
+  assert.equal(seen.body.generationConfig.maxOutputTokens,8192);
   assert.equal(seen.body.generationConfig.candidateCount,1);
   assert.equal(seen.body.generationConfig.responseMimeType,'application/json');
   assert.equal(seen.body.generationConfig.thinkingConfig.thinkingLevel,'MINIMAL');
