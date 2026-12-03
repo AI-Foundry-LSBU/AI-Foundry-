@@ -52,25 +52,26 @@ export async function requestSolutionCheck(text, {
   candidates = [], previousMessages = [], role = 'staff', knowledge = applicationKnowledge(role), ...options
 } = {}) {
   const helpTopics = Object.keys(knowledge);
+  const canMatch = candidates.length > 0;
   const schema = {
     type: 'object', additionalProperties: false,
     required: ['decision', 'message', 'helpTopic', 'question', 'matches'],
     properties: {
-      decision: { type: 'string', enum: ['match', 'none', 'clarify', 'help'] },
+      decision: { type: 'string', enum: canMatch ? ['match', 'none', 'clarify', 'help'] : ['none', 'clarify', 'help'] },
       message: { type: 'string', maxLength: 800 },
       helpTopic: { type: ['string', 'null'], enum: [...helpTopics, null] },
       question: { type: ['string', 'null'], maxLength: 240 },
-      matches: { type: 'array', maxItems: 3, items: {
+      matches: canMatch ? { type: 'array', maxItems: 3, items: {
         type: 'object', additionalProperties: false, required: ['id', 'reason'],
-        properties: { id: candidates.length ? { type: 'string', enum: candidates.map(entry => entry.id) } : { type: 'string' },
+        properties: { id: { type: 'string', enum: candidates.map(entry => entry.id) },
           reason: { type: 'string', maxLength: 240 } }
-      } }
+      } } : { type: 'array', maxItems: 0 }
     }
   };
   let parsed;
   try {
     parsed = await requestGeminiJson({
-      schema, maxOutputTokens: 2048,
+      schema, maxOutputTokens: 8192,
       instructions: [
         'You are Alice, the AI Foundry assistant. Write a helpful conversational answer to the actual latest user question.',
         'The message field is YOUR answer, not a topic label or a copied paragraph. Use the reviewed facts as evidence and explain only what the question needs.',
@@ -102,6 +103,38 @@ export async function requestSolutionCheck(text, {
       error.status === 503 ? 'SOLUTION_CHECK_UNAVAILABLE' : 'SOLUTION_CHECK_FAILED', reason);
   }
   const result = normaliseSolutionCheck(parsed, candidates, helpTopics);
-  if (!result) throw failure(502, 'SOLUTION_CHECK_FAILED', 'invalid_response');
-  return result;
+  if (result) return result;
+  // One stricter rewrite when the first answer names a link or a card that was not supplied.
+  let repaired;
+  try {
+    repaired = await requestGeminiJson({
+      schema: {
+        type: 'object', additionalProperties: false,
+        required: ['decision', 'message', 'helpTopic', 'question', 'matches'],
+        properties: {
+          decision: { type: 'string', enum: ['none'] },
+          message: { type: 'string', maxLength: 800 },
+          helpTopic: { type: 'null' },
+          question: { type: 'null' },
+          matches: { type: 'array', maxItems: 0 }
+        }
+      },
+      maxOutputTokens: 1024,
+      instructions: [
+        'The previous answer could not be shown. Write a replacement.',
+        'decision is none. helpTopic is null. question is null. matches is empty.',
+        'message is one to three sentences. No HTML, URLs, domain names, or names of services that were not supplied.',
+        'Say that no verified catalogue entry was available and the user can submit an opportunity or ask for help describing it.'
+      ].join(' '),
+      input: { currentText: text }
+    }, options);
+  } catch (error) {
+    const reasons = new Set(['private_only', 'not_configured', 'unsupported_model', 'quota', 'timeout', 'network', 'provider', 'incomplete_or_blocked', 'invalid_json']);
+    const reason = reasons.has(error.reason) ? error.reason : 'provider';
+    throw failure(error.status === 503 ? 503 : 502,
+      error.status === 503 ? 'SOLUTION_CHECK_UNAVAILABLE' : 'SOLUTION_CHECK_FAILED', reason);
+  }
+  const replacement = normaliseSolutionCheck(repaired, [], helpTopics);
+  if (!replacement) throw failure(502, 'SOLUTION_CHECK_FAILED', 'invalid_response');
+  return replacement;
 }

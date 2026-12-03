@@ -63,7 +63,7 @@ test('benefit review rejects refused, truncated, malformed or semantically inval
   }
 });
 
-test('benefit helpers ignore retired OpenAI credentials and do not make requests in production', async () => {
+test('benefit helpers ignore retired OpenAI credentials and call Gemini in production when a key is set', async () => {
   const saved = { gemini: process.env.GEMINI_API_KEY, openai: process.env.OPENAI_API_KEY, mode: process.env.NODE_ENV };
   let calls = 0;
   const fetchImpl = async () => { calls++; throw new Error('Unexpected request'); };
@@ -72,10 +72,11 @@ test('benefit helpers ignore retired OpenAI credentials and do not make requests
     process.env.OPENAI_API_KEY = 'FAKE-RETIRED-KEY';
     await assert.rejects(() => requestBenefitSuggestion(opportunity, { fetchImpl }), { status: 503, code: 'SUGGESTION_UNAVAILABLE' });
     await assert.rejects(() => requestBenefitReview(opportunity, {}, { fetchImpl }), { status: 503, code: 'REVIEW_UNAVAILABLE' });
-    process.env.NODE_ENV = 'production';
-    await assert.rejects(() => requestBenefitSuggestion(opportunity, { apiKey: 'FAKE', fetchImpl }), { status: 503 });
-    await assert.rejects(() => requestBenefitReview(opportunity, {}, { apiKey: 'FAKE', fetchImpl }), { status: 503 });
     assert.equal(calls, 0);
+    process.env.NODE_ENV = 'production';
+    await assert.rejects(() => requestBenefitSuggestion(opportunity, { apiKey: 'FAKE', fetchImpl }), { status: 502, code: 'SUGGESTION_FAILED' });
+    await assert.rejects(() => requestBenefitReview(opportunity, {}, { apiKey: 'FAKE', fetchImpl }), { status: 502, code: 'REVIEW_FAILED' });
+    assert.equal(calls, 2);
   } finally {
     for (const [name, value] of [['GEMINI_API_KEY', saved.gemini], ['OPENAI_API_KEY', saved.openai], ['NODE_ENV', saved.mode]]) {
       if (value === undefined) delete process.env[name]; else process.env[name] = value;

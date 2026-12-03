@@ -8,7 +8,6 @@ import {
   Library,
   LogOut,
   Menu,
-  Network,
   PlusCircle,
   X
 } from "lucide-react";
@@ -21,6 +20,7 @@ import {
 } from "react-router-dom";
 import { useState } from "react";
 import { AccountNotices } from "../components/AccountNotices";
+import { FoundryIcon } from "../components/FoundryIcon";
 import { useApp } from "../context/AppContext";
 const staffNav = [
   { to: "/opportunities", label: "My Opportunities", icon: ClipboardList },
@@ -84,7 +84,7 @@ function Layout() {
       <aside className={`sidebar nav-rail ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand rail-brand">
           <div className="brand-mark rail-mark">
-            <Network size={19} />
+            <FoundryIcon size={22} />
           </div>
           <div className="rail-brand-copy">
             <strong>AI Foundry</strong>

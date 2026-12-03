@@ -12,6 +12,8 @@ import { catalogueRoutes } from './solutions/catalogueRoutes.js';
 export function createApp(pool, options = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Render terminates HTTPS. Trust that proxy so the secure session cookie is set.
+  app.set('trust proxy', 1);
 
   const sessions = configureSessions(pool, options);
   app.locals.sessionStore = sessions.store;

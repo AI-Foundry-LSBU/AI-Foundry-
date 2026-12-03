@@ -32,7 +32,7 @@ test('Gemini writes a grounded answer using server role, knowledge and conversat
   assert.equal(seen.url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
   assert.equal(seen.init.headers['x-goog-api-key'],'unit-test-private-key');
   assert.equal(seen.url.includes('unit-test-private-key'),false);
-  assert.equal(seen.body.generationConfig.maxOutputTokens,2048);
+  assert.equal(seen.body.generationConfig.maxOutputTokens,8192);
   assert.equal(seen.body.generationConfig.candidateCount,1);
   assert.equal(seen.body.generationConfig.responseMimeType,'application/json');
   assert.equal(seen.body.generationConfig.thinkingConfig.thinkingLevel,'MINIMAL');
@@ -80,6 +80,20 @@ test('provider failures retain safe categories and never forward raw content',as
     e=>e.status===502&&e.reason===reason&&!e.message.includes('API-SECRET'));
 });
 
+test('a brief provider outage is tried once more, while a rejected key is not',async()=>{
+  let calls=0;
+  const help={decision:'help',helpTopic:'tracking',question:null,matches:[],message:'Open My Opportunities and select the request.'};
+  const result=await requestSolutionCheck('How do I track my request?',{apiKey:'test-key',fetchImpl:async()=>{
+    calls++;
+    return calls===1?new Response('busy',{status:503}):completion(help);
+  }});
+  assert.equal(calls,2);
+  assert.equal(result.message,help.message);
+  calls=0;
+  await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',fetchImpl:async()=>{calls++;return new Response('no',{status:401});}}),e=>e.reason==='provider');
+  assert.equal(calls,1);
+});
+
 test('quota makes one call without retries, model switching or OpenAI fallback',async()=>{
   const urls=[];
   await assert.rejects(()=>requestSolutionCheck('books',{candidates,apiKey:'PRIVATE-KEY',fetchImpl:async url=>{
@@ -89,16 +103,19 @@ test('quota makes one call without retries, model switching or OpenAI fallback',
   assert.match(urls[0],/models\/gemini-3.5-flash-lite:generateContent$/);
 });
 
-test('unsupported models and production configuration are rejected before a network request',async()=>{
+test('unsupported models are rejected before a network request, and production uses the supplied Gemini key',async()=>{
   let calls=0;
   const fetchImpl=async()=>{calls++;return completion(answer);};
   for(const model of ['gemini-unknown','gpt-4o-mini','https://evil.example/model']) {
     await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',model,fetchImpl}),e=>e.reason==='unsupported_model');
   }
-  const old=process.env.NODE_ENV;
-  try {process.env.NODE_ENV='production';await assert.rejects(()=>requestSolutionCheck('Hi',{apiKey:'test-key',fetchImpl}),e=>e.reason==='private_only');}
-  finally {if(old===undefined) delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}
   assert.equal(calls,0);
+  const old=process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV='production';
+    assert.equal((await requestSolutionCheck('Hi',{candidates,apiKey:'test-key',fetchImpl})).decision,'match');
+  } finally {if(old===undefined) delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}
+  assert.equal(calls,1);
 });
 
 test('an OpenAI key is not used when Gemini is unconfigured',async()=>{

@@ -52,7 +52,7 @@ export function OpportunitiesPage() {
   const scoped = (useLiveList ? live.data : opportunities.filter((item) => !isEngineer || item.status === "Approved"))
     .filter((item) => completedOnly
       ? getOpportunityDisplayStatus(item) === "Completed"
-      : isStaff || getOpportunityDisplayStatus(item) !== "Completed");
+      : getOpportunityDisplayStatus(item) !== "Completed");
   const departmentOptions = Array.from(new Set([
     ...departments, ...scoped.map((item) => item.department),
   ])).sort((a, b) => a.localeCompare(b));

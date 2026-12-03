@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
+import { FoundryIcon } from "../components/FoundryIcon";
 import { useApp } from "../context/AppContext";
 
 const passwordKeys = {
@@ -12,15 +13,6 @@ const passwordKeys = {
 function homeFor(role) {
   if (role === "Digital Project Manager" || role === "AI Foundry Engineer") return "/dashboard";
   return "/opportunities";
-}
-
-function OrgIcon() {
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c1f3a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="9" y="3" width="6" height="5" rx="1" />
-    <rect x="3" y="16" width="6" height="5" rx="1" />
-    <rect x="15" y="16" width="6" height="5" rx="1" />
-    <path d="M12 8v4M6 16v-2h12v2" />
-  </svg>;
 }
 
 export function SignInPage() {
@@ -65,7 +57,7 @@ export function SignInPage() {
       <main className="bubble-card">
         <section className="bubble-left">
           <div className="bubble-brand">
-            <div className="bubble-mark"><OrgIcon /></div>
+            <div className="bubble-mark"><FoundryIcon /></div>
             <div>
               <div className="bubble-name">AI Foundry</div>
               <div className="bubble-sub">London South Bank University</div>
@@ -82,7 +74,6 @@ export function SignInPage() {
               <div className="bubble-step"><span className="bubble-num n4">04</span>Measure</div>
             </div>
             <div className="bubble-note">
-              <OrgIcon />
               <span>From the first opportunity to a delivered benefit</span>
             </div>
           </div>
