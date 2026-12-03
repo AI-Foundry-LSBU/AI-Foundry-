@@ -209,10 +209,13 @@ export function listReviews(pool) {
       opportunityId: row.id,
       title: row.title,
       department: row.department,
+      status: row.status,
       recommendation: row.recommendation,
       summary: row.summary,
       reason: row.reason,
       similarTitle: row.similar_title ?? undefined,
+      statedHoursPerMonth: statedNumber(row.stated_hours_per_month),
+      statedSavingsPerYear: statedNumber(row.stated_savings_per_year),
       benefits: Array.isArray(row.potential_benefits) ? row.potential_benefits : []
     })));
   };

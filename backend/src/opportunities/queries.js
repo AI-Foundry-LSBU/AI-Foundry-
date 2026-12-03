@@ -310,7 +310,9 @@ export async function saveReviewAssessment(pool, opportunityId, assessment) {
 
 export async function listBenefitReviews(pool) {
   const { rows } = await pool.query(
-    `SELECT o.id, o.title, o.department, r.recommendation, r.summary, r.reason,
+    `SELECT o.id, o.title, o.department, o.status,
+            o.stated_hours_per_month, o.stated_savings_per_year,
+            r.recommendation, r.summary, r.reason,
             r.similar_title, r.potential_benefits
      FROM opportunity_benefit_reviews r
      JOIN opportunities o ON o.id = r.opportunity_id

@@ -4,9 +4,35 @@ import { requestJson } from "./apiRequest";
 
 const unavailableMessage = "Potential benefits are unavailable. Check that the backend is running and try again.";
 
-function totals(reviews) {
-  const benefits = reviews.flatMap((review) => review.recommendation === "worth_pursuing" ? review.benefits ?? [] : []);
-  const sum = (unit) => benefits.filter((item) => item.unit === unit && item.estimated != null).reduce((total, item) => total + item.estimated, 0);
+function statedAmount(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function reviewAmounts(items, unit) {
+  return (items ?? []).filter((item) => item.unit === unit && item.estimated != null);
+}
+
+// A completed opportunity is already in the measured report. An entered amount
+// replaces the earlier review figure for that unit so the two cannot disagree.
+export function potentialBenefits(reviews) {
+  const benefits = [];
+  for (const review of reviews ?? []) {
+    if (review.recommendation !== "worth_pursuing" || review.status === "completed") continue;
+    const items = review.benefits ?? [];
+    const statedHours = statedAmount(review.statedHoursPerMonth);
+    const statedMoney = statedAmount(review.statedSavingsPerYear);
+    if (statedHours == null && statedMoney == null) {
+      benefits.push(...items);
+      continue;
+    }
+    benefits.push(...(statedHours == null ? reviewAmounts(items, "Hours/month") : [{
+      unit: "Hours/month", estimated: statedHours, category: "efficiency", description: "Time saved"
+    }]));
+    benefits.push(...(statedMoney == null ? reviewAmounts(items, "GBP/year") : [{
+      unit: "GBP/year", estimated: statedMoney, category: "financial", description: "Money saved"
+    }]));
+  }
+  const sum = (unit) => benefits.filter((item) => item.unit === unit).reduce((total, item) => total + item.estimated, 0);
   return { hours: sum("Hours/month"), savings: sum("GBP/year"), benefits };
 }
 
@@ -29,7 +55,7 @@ export function usePotentialBenefits() {
 
   const current = result?.email === email && result?.attempt === attempt ? result : null;
   const reviews = current?.data ?? [];
-  const summed = totals(reviews);
+  const summed = potentialBenefits(reviews);
   return {
     isLive,
     reviews,
