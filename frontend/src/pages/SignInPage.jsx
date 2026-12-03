@@ -14,12 +14,11 @@ function homeFor(role) {
   return "/opportunities";
 }
 
-function OrgIcon() {
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c1f3a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="9" y="3" width="6" height="5" rx="1" />
-    <rect x="3" y="16" width="6" height="5" rx="1" />
-    <rect x="15" y="16" width="6" height="5" rx="1" />
-    <path d="M12 8v4M6 16v-2h12v2" />
+function FoundryIcon() {
+  return <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#1c1f3a" d="M16 3.2c.8 2.6 4.6 4.2 5.4 8.2.6 2.8-.2 5.6-2.4 7.1-1.4 1-3.2 1.2-4.7.4-2.2-1.2-3.4-3.8-2.8-6.4.4-1.6 1.5-2.7 2.1-4 .4 1.6 1.1 2.4 1.2 3.8.2-2.2.6-3.4 1.2-5.1z" />
+    <path fill="#fff7f4" d="M16.4 11.2c.4 1.6 2 2.5 2.3 4.2.2 1.4-.6 2.8-1.9 3.2-1 .3-2.1-.1-2.6-1-.6-1.1-.4-2.4.1-3.4.4 1 .9 1.4 1 .2.1-1.3.6-2.1 1.1-3.2z" />
+    <path fill="#1c1f3a" d="M7.2 23.4h17.6c.9 0 1.5.9 1.2 1.7l-1.1 3.1c-.2.6-.8 1-1.4 1H8.5c-.6 0-1.2-.4-1.4-1l-1.1-3.1c-.3-.8.3-1.7 1.2-1.7z" />
   </svg>;
 }
 
@@ -65,7 +64,7 @@ export function SignInPage() {
       <main className="bubble-card">
         <section className="bubble-left">
           <div className="bubble-brand">
-            <div className="bubble-mark"><OrgIcon /></div>
+            <div className="bubble-mark"><FoundryIcon /></div>
             <div>
               <div className="bubble-name">AI Foundry</div>
               <div className="bubble-sub">London South Bank University</div>
@@ -82,7 +81,7 @@ export function SignInPage() {
               <div className="bubble-step"><span className="bubble-num n4">04</span>Measure</div>
             </div>
             <div className="bubble-note">
-              <OrgIcon />
+              <FoundryIcon />
               <span>From the first opportunity to a delivered benefit</span>
             </div>
           </div>
