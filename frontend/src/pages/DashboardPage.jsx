@@ -20,6 +20,7 @@ import {
   Card,
   EmptyState,
   PageHeader,
+  PriorityBadge,
   StatCard,
   StatusBadge,
   TableAction,
@@ -109,6 +110,7 @@ function ManagerDashboard() {
                   <th>Opportunity</th>
                   <th>Department</th>
                   <th>Date</th>
+                  <th>Priority</th>
                   <th>Status</th>
                   <th />
                 </tr>
@@ -126,6 +128,9 @@ function ManagerDashboard() {
                     </td>
                     <td>{item.department}</td>
                     <td>{item.submittedDate}</td>
+                    <td>
+                      <PriorityBadge priority={item.priority} />
+                    </td>
                     <td>
                       <StatusBadge status={getOpportunityDisplayStatus(item)} />
                     </td>
