@@ -72,7 +72,6 @@ export async function requestSolutionCheck(text, {
   try {
     parsed = await requestGeminiJson({
       schema, maxOutputTokens: 8192,
-      thinkingLevel: 'LOW',
       instructions: [
         'You are Alice, the AI Foundry assistant. Write a helpful conversational answer to the actual latest user question.',
         'The message field is YOUR answer, not a topic label or a copied paragraph. Use the reviewed facts as evidence and explain only what the question needs.',
