@@ -42,6 +42,23 @@ test('a full topic change retrieves the new service even when old candidates fil
   assert.equal(reply.body.matches[0].id,library.body.id);
 });
 
+test('a differently worded problem is checked against the verified catalogue before a no-match',async()=>{
+  let seen;
+  const server=await fixture.open({checkSolutions:async(_text,{candidates})=>{
+    seen=candidates;
+    const it=candidates.find(entry=>entry.name==='IT Services');
+    return {decision:'match',question:null,matches:[{id:it.id,reason:'IT support covers technical problems.'}],message:'IT Services covers help with technical problems.'};
+  }});
+  await create(server,{name:'LSBU Library',description:'Library books and study support.',keywords:['library','books']});
+  const it=await create(server,{name:'IT Services',description:'LSBU IT support for passwords, wifi and software.',keywords:['password','wifi','software']});
+  const reply=await ask(server,'a place to get help with technical problems',[
+    {role:'user',text:'library books'},{role:'assistant',text:'The library covers books.'}
+  ]);
+  assert.equal(reply.status,200);
+  assert.ok(seen.some(entry=>entry.id===it.body.id));
+  assert.equal(reply.body.matches[0].id,it.body.id);
+});
+
 test('malformed/unsupported generated help fails without invoking a canned clarification',async()=>{
   const server=await fixture.open({checkSolutions:async()=>({decision:'help',helpTopic:'secret_admin',question:null,matches:[],message:'Invented admin screen.'})});
   const response=await ask(server,'What happens to an opportunity after I send it?');

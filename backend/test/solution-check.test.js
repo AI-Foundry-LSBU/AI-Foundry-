@@ -35,7 +35,8 @@ test('Gemini writes a grounded answer using server role, knowledge and conversat
   assert.equal(seen.body.generationConfig.maxOutputTokens,8192);
   assert.equal(seen.body.generationConfig.candidateCount,1);
   assert.equal(seen.body.generationConfig.responseMimeType,'application/json');
-  assert.equal(seen.body.generationConfig.thinkingConfig.thinkingLevel,'MINIMAL');
+  assert.equal(seen.body.generationConfig.thinkingConfig.thinkingLevel,'LOW');
+  assert.ok(seen.body.systemInstruction.parts[0].text.includes('Before decision=none, compare the request with every supplied candidate.'));
   assert.equal(seen.body.tools,undefined);
   assert.ok(seen.init.signal instanceof AbortSignal);
   const prompt=JSON.stringify([seen.body.systemInstruction,seen.body.contents]);

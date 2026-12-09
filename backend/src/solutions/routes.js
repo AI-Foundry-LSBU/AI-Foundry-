@@ -5,6 +5,7 @@ import { normaliseSolutionCheck, requestSolutionCheck } from './check.js';
 import { findPublishedSolutions, publicSolution, searchSolutions } from './queries.js';
 import { applicationKnowledge } from './help.js';
 import { catalogueQuery } from './context.js';
+import { searchTerms } from './validation.js';
 import { aiFailureState, conversationResponse, startConversationTrace } from './diagnostics.js';
 
 const unavailable = {
@@ -47,6 +48,13 @@ export function solutionRoutes(pool, options = {}) {
     try {
       const query = catalogueQuery(text, previousMessages);
       let { rows: candidates } = await searchSolutions(pool, { role, q: query, limit: 8 });
+      // A new sentence can name the same job in different words. Hits inherited
+      // from the previous topic must not hide the rest of the verified catalogue.
+      const ownTerms = searchTerms(text);
+      if (ownTerms.length) {
+        const { rows: own } = await searchSolutions(pool, { role, q: text, limit: 8 });
+        if (!own.length) ({ rows: candidates } = await searchSolutions(pool, { role, limit: 8 }));
+      }
       // A bounded fallback set permits semantic checks and clarification when
       // the user used different vocabulary. It obeys exactly the same ACL.
       if (!candidates.length) ({ rows: candidates } = await searchSolutions(pool, { role, limit: 8 }));

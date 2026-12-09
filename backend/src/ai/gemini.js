@@ -5,7 +5,7 @@ function failure(status, reason) {
   return Object.assign(new Error('The AI service is unavailable.'), { status, reason });
 }
 
-export async function requestGeminiJson({ instructions, input, schema, maxOutputTokens = 1024 }, {
+export async function requestGeminiJson({ instructions, input, schema, maxOutputTokens = 1024, thinkingLevel = 'MINIMAL' }, {
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   fetchImpl = fetch
@@ -17,7 +17,7 @@ export async function requestGeminiJson({ instructions, input, schema, maxOutput
     generationConfig: {
       temperature: 0, candidateCount: 1, maxOutputTokens,
       responseMimeType: 'application/json', responseJsonSchema: schema,
-      thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false }
+      thinkingConfig: { thinkingLevel, includeThoughts: false }
     },
     systemInstruction: { parts: [{ text: instructions }] },
     contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }]
