@@ -20,7 +20,7 @@ export function aiFailureState(reason, checkInvoked = false) {
 // content, account identifiers, configuration values or raw provider errors.
 export function conversationResponse(res, httpStatus, body, trace, state, options = {}) {
   const metadata = {
-    responseSource: state.status === 'answered' ? 'gemini' : 'fallback',
+    responseSource: state.status === 'answered' ? 'gemini' : state.status === 'catalogue' ? 'catalogue' : 'fallback',
     requestId: trace.requestId,
     ai: { attempted: state.attempted, status: state.status, elapsedMs: Math.max(0, Math.round(performance.now() - trace.started)) }
   };

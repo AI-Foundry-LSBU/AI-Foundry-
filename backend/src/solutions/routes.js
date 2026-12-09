@@ -5,6 +5,7 @@ import { normaliseSolutionCheck, requestSolutionCheck } from './check.js';
 import { findPublishedSolutions, publicSolution, searchSolutions } from './queries.js';
 import { applicationKnowledge } from './help.js';
 import { catalogueQuery } from './context.js';
+import { directCatalogueReply } from './instant.js';
 import { searchTerms } from './validation.js';
 import { aiFailureState, conversationResponse, startConversationTrace } from './diagnostics.js';
 
@@ -58,6 +59,22 @@ export function solutionRoutes(pool, options = {}) {
       // A bounded fallback set permits semantic checks and clarification when
       // the user used different vocabulary. It obeys exactly the same ACL.
       if (!candidates.length) ({ rows: candidates } = await searchSolutions(pool, { role, limit: 8 }));
+      let directCandidates = candidates;
+      if (/\bstudents?\b[\s\S]{0,80}\bcheck[\s-]*in\b/i.test(text)) {
+        const { rows } = await searchSolutions(pool, { role, q: 'student check-in attendance', limit: 8 });
+        if (rows.length) directCandidates = rows;
+      }
+      const direct = directCatalogueReply(text, directCandidates);
+      if (direct) {
+        const published = await findPublishedSolutions(pool, direct.matches.map((entry) => entry.id), role);
+        const entry = published.find((item) => item.id === direct.matches[0].id);
+        if (entry) {
+          return conversationResponse(res, 200, {
+            decision: 'match', question: null, canSubmit: true, message: direct.message,
+            matches: [{ ...publicSolution(entry), reason: direct.matches[0].reason }]
+          }, req.aliceTrace, { attempted: false, status: 'catalogue' }, options);
+        }
+      }
       const knowledge = applicationKnowledge(role);
       checkInvoked = true;
       phase = 'provider';

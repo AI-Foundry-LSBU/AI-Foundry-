@@ -10,6 +10,21 @@ const send=(server,body={text:'Book a meeting room'},email=staff)=>request(serve
 const submission={title:'Synthetic new workflow',department:'Estates',problemDescription:'Need a different workflow.',proposedImprovement:'Review the missing capability.'};
 const none={decision:'none',question:null,matches:[],message:'I could not establish a suitable match. You can explain what is missing or submit.'};
 
+test('the student check-in line is answered from the verified catalogue without calling Gemini',async()=>{
+  let calls=0;
+  const server=await fixture.open({checkSolutions:async()=>{calls++;return none;}});
+  const saved=await create(server,{name:'myLSBU',description:'LSBU student portal and app, including check-in.',keywords:['student','attendance','check-in'],href:'https://my.lsbu.ac.uk'});
+  const response=await send(server,{text:"I want an app where students can check in so I don't have to do it manually"});
+  assert.equal(calls,0);
+  assert.equal(response.status,200);
+  assert.equal(response.body.decision,'match');
+  assert.equal(response.body.responseSource,'catalogue');
+  assert.equal(response.body.ai.attempted,false);
+  assert.equal(response.body.matches[0].id,saved.body.id);
+  assert.equal(response.body.matches[0].name,'myLSBU');
+  assert.match(response.body.message,/check in/);
+});
+
 test('chat still requires a session/CSRF and malformed input never reaches the provider',async()=>{
   let calls=0;
   const server=await fixture.open({checkSolutions:async()=>{calls++;return none;}});
