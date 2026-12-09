@@ -1,7 +1,6 @@
 import {
   BarChart3,
   BriefcaseBusiness,
-  CheckCircle2,
   ClipboardList,
   Gauge,
   History,
@@ -24,7 +23,7 @@ import { FoundryIcon } from "../components/FoundryIcon";
 import { useApp } from "../context/AppContext";
 const staffNav = [
   { to: "/opportunities", label: "My Opportunities", icon: ClipboardList },
-  { to: "/completed", label: "Completed", icon: CheckCircle2 },
+  { to: "/completed", label: "History", icon: History },
   { to: "/submit", label: "Submit Opportunity", icon: PlusCircle }
 ];
 const managementNav = [
@@ -50,7 +49,7 @@ function pageTitle(pathname, role) {
     return "Dashboard";
   }
   if (section === "submit") return "Submit an Opportunity";
-  if (section === "completed") return "Completed";
+  if (section === "completed") return "History";
   if (section === "opportunities") {
     if (id) return "Opportunity";
     if (role === "Staff") return "My Opportunities";

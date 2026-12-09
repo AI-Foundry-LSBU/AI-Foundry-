@@ -15,7 +15,7 @@ test('knowledge follows the real catalogue screen and does not invent a live ben
   const manager=applicationKnowledge('manager');
   for(const label of ['Solution Catalogue','Add a solution','Edit','How you checked it','Verified','Active']) assert.ok(manager.catalogue.includes(label));
   assert.match(manager.benefits,/bypasses its older Record Benefit form/);
-  assert.match(applicationKnowledge('staff').tracking,/Completed in the sidebar/);
+  assert.match(applicationKnowledge('staff').tracking,/History in the sidebar/);
   assert.match(applicationKnowledge('team').role_permissions,/assigned delivery projects/);
   for(const role of ['staff','team']) assert.match(applicationKnowledge(role).catalogue,/Only managers/);
 });

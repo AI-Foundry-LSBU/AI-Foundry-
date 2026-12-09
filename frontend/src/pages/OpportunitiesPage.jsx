@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { getOpportunityDisplayStatus, saveOpportunityPriority } from "../data/opportunitiesApi";
+import { getOpportunityDisplayStatus, isArchivedOpportunity, saveOpportunityPriority } from "../data/opportunitiesApi";
 import { departments, opportunityStatuses } from "../data/options";
 import { claimDeliveryProject } from "../data/projectsApi";
 import { useOpportunities } from "../data/useOpportunities";
@@ -20,7 +20,7 @@ import {
 export function OpportunitiesPage() {
   const { currentUser, role, opportunities } = useApp();
   const navigate = useNavigate();
-  const completedOnly = useLocation().pathname === "/completed";
+  const historyOnly = useLocation().pathname === "/completed";
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All");
   const [department, setDepartment] = useState("All");
@@ -46,13 +46,11 @@ export function OpportunitiesPage() {
       />
     </div>;
 
-  const statusOptions = ["All", ...opportunityStatuses];
+  const statusOptions = ["All", ...opportunityStatuses.filter((item) => item !== "Rejected")];
   if (useLiveList) statusOptions.push("In Progress", "Testing");
-  if (completedOnly && !isStaff) return <Navigate to="/history" replace />;
+  if (historyOnly && !isStaff) return <Navigate to="/history" replace />;
   const scoped = (useLiveList ? live.data : opportunities.filter((item) => !isEngineer || item.status === "Approved"))
-    .filter((item) => completedOnly
-      ? getOpportunityDisplayStatus(item) === "Completed"
-      : getOpportunityDisplayStatus(item) !== "Completed");
+    .filter((item) => historyOnly ? isArchivedOpportunity(item) : !isArchivedOpportunity(item));
   const departmentOptions = Array.from(new Set([
     ...departments, ...scoped.map((item) => item.department),
   ])).sort((a, b) => a.localeCompare(b));
@@ -85,16 +83,16 @@ export function OpportunitiesPage() {
       <section className="opportunity-masthead">
         <div className="masthead-copy">
           <h1>
-            {completedOnly ? "Completed" : isStaff ? "My Opportunities" : isEngineer ? "Approved Opportunities" : "All Opportunities"}
+            {historyOnly ? "History" : isStaff ? "My Opportunities" : isEngineer ? "Approved Opportunities" : "All Opportunities"}
           </h1>
           <p>
-            {completedOnly ? "Your opportunities that have been delivered. Their status cannot be changed." : isStaff ? "Your submitted opportunities, review decisions and delivery progress." : isEngineer ? "Assign an approved opportunity to yourself. It then appears in Project Delivery." : "Review, prioritise and progress opportunities from across LSBU."}
+            {historyOnly ? "Completed and rejected opportunities stay here. Their status cannot be changed." : isStaff ? "Your submitted opportunities, review decisions and delivery progress." : isEngineer ? "Assign an approved opportunity to yourself. It then appears in Project Delivery." : "Review, prioritise and progress opportunities from across LSBU."}
           </p>
         </div>
         <div className="masthead-ledger">
-          {completedOnly ? <div>
+          {historyOnly ? <div>
               <strong>{scoped.length}</strong>
-              <span>Completed opportunities</span>
+              <span>In history</span>
             </div> : isEngineer ? <div>
               <strong>{scoped.length}</strong>
               <span>Approved opportunities</span>
@@ -128,7 +126,7 @@ export function OpportunitiesPage() {
     placeholder="Search title, department or ID"
   />
         </label>
-        {!isEngineer && !completedOnly && <div className="status-tabs" aria-label="Filter by status">
+        {!isEngineer && !historyOnly && <div className="status-tabs" aria-label="Filter by status">
           {statusOptions.map((item) => <button
     key={item}
     className={status === item ? "active" : ""}
@@ -261,8 +259,8 @@ export function OpportunitiesPage() {
           {listFoot}
         </section> : <div className="worklist-empty">
           <EmptyState
-    title={completedOnly && !scoped.length ? "No completed opportunities yet" : useLiveList && !scoped.length ? (isEngineer ? "No approved opportunities yet" : "No opportunities yet") : "No opportunities in this view"}
-    text={completedOnly && !scoped.length ? "An opportunity appears here once its delivery is completed." : useLiveList && !scoped.length ? (isStaff ? "Submit an opportunity and it will appear here." : isEngineer ? "Opportunities appear here once a manager approves them." : "Submitted opportunities will appear here.") : "Adjust the search or filters to return to the opportunity queue."}
+    title={historyOnly && !scoped.length ? "No history yet" : useLiveList && !scoped.length ? (isEngineer ? "No approved opportunities yet" : "No opportunities yet") : "No opportunities in this view"}
+    text={historyOnly && !scoped.length ? "An opportunity appears here once it is rejected or its delivery is completed." : useLiveList && !scoped.length ? (isStaff ? "Submit an opportunity and it will appear here." : isEngineer ? "Opportunities appear here once a manager approves them." : "Submitted opportunities will appear here.") : "Adjust the search or filters to return to the opportunity queue."}
   />
           {listFoot}
         </div>}

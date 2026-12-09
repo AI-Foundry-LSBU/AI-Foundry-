@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { getOpportunityDisplayStatus } from "../data/opportunitiesApi";
+import { getOpportunityDisplayStatus, isArchivedOpportunity } from "../data/opportunitiesApi";
 import { useDeliveryProjects } from "../data/useDeliveryProjects";
 import { usePotentialBenefits } from "../data/usePotentialBenefits";
 import { useOpportunities } from "../data/useOpportunities";
@@ -49,7 +49,7 @@ function ManagerDashboard() {
   const underReview = opportunities.filter((item) => item.status === "Under Review").length;
   const projects = delivery.data ?? [];
   const activeProjects = projects.filter((item) => item.status !== "Completed");
-  const openSubmissions = opportunities.filter((item) => getOpportunityDisplayStatus(item) !== "Completed");
+  const openSubmissions = opportunities.filter((item) => !isArchivedOpportunity(item));
   const recentSubmissions = openSubmissions.slice(0, 5);
   const moreSubmissions = openSubmissions.length - recentSubmissions.length;
   return <>

@@ -328,9 +328,9 @@ function OpportunityDetail({ initialOpportunity, isLive }) {
     }
   };
   return <div className="opportunity-detail">
-      <button className="back-link" onClick={() => navigate(isStaff && displayStatus === "Completed" ? "/completed" : "/opportunities")}>
+      <button className="back-link" onClick={() => navigate(isStaff && (displayStatus === "Completed" || opportunity.status === "Rejected") ? "/completed" : isManager && opportunity.status === "Rejected" ? "/history" : "/opportunities")}>
         <ArrowLeft size={17} /> Back to{" "}
-        {isStaff && displayStatus === "Completed" ? "completed" : isStaff ? "my opportunities" : isEngineer ? "approved opportunities" : "all opportunities"}
+        {isStaff && (displayStatus === "Completed" || opportunity.status === "Rejected") ? "history" : isManager && opportunity.status === "Rejected" ? "history" : isStaff ? "my opportunities" : isEngineer ? "approved opportunities" : "all opportunities"}
       </button>
       <div className="detail-heading">
         <div>

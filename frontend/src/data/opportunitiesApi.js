@@ -51,6 +51,10 @@ export function getOpportunityDisplayStatus({ status, deliveryStatus }) {
   return status;
 }
 
+export function isArchivedOpportunity(item) {
+  return item.status === "Rejected" || getOpportunityDisplayStatus(item) === "Completed";
+}
+
 async function getOpportunityPages(email, path, signal, status) {
   const query = new URLSearchParams({ pageSize: "100" });
   if (status) query.set("status", status);
