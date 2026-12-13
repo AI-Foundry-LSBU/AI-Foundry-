@@ -175,6 +175,13 @@ test('login rate limiting rejects repeated failures', async (t) => {
   assert.equal(denied.body.code, 'TOO_MANY_ATTEMPTS');
 });
 
+test('a health check answers without a session', async (t) => {
+  const server = await start(t);
+  const response = await rawRequest(server, '/api/v1/health');
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { ok: true });
+});
+
 test('the server refuses a missing or short session signing secret', () => {
   assert.throws(() => createApp(pool, { sessionSecret: '' }), /SESSION_SECRET/);
   assert.throws(() => createApp(pool, { sessionSecret: 'short' }), /SESSION_SECRET/);

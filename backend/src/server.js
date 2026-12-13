@@ -11,10 +11,13 @@ try {
   }
 
   pool = createPool();
-  await pool.query('SELECT 1');
   const app = createApp(pool, { reviewBenefit: requestBenefitReview });
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`AI Foundry API listening at http://127.0.0.1:${port}/api/v1`);
+  });
+  // Wake the database after the port is open, so a cold start is not stuck behind it.
+  pool.query('SELECT 1').catch((error) => {
+    console.error('Database warm-up failed:', error.code ?? error.message);
   });
   server.on('close', () => app.locals.sessionStore.close());
 

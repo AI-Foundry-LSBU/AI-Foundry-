@@ -11,8 +11,7 @@ export default function App() {
 }
 
 function SessionGate() {
-  const { authLoading, authError, retrySession } = useApp();
-  if (authLoading) return <main className="page-container" role="status">Checking sign-in…</main>;
+  const { authError, retrySession } = useApp();
   if (authError) return <main className="page-container">
     <h1>Could not connect</h1>
     <p role="alert">{authError}</p>

@@ -17,6 +17,13 @@ export function createApp(pool, options = {}) {
 
   const sessions = configureSessions(pool, options);
   app.locals.sessionStore = sessions.store;
+  // No session or database lock. A ping can reach the process as soon as it is listening.
+  app.get('/api/v1/health', (_req, res) => {
+    pool.query('SELECT 1').catch((error) => {
+      console.error('Health database check failed:', error.code ?? error.message);
+    });
+    res.json({ ok: true });
+  });
   app.use('/api/v1', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
